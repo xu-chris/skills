@@ -76,7 +76,7 @@ Each of these cost renders before it became a rule:
 - **A dead-still camera.** A clip whose frame never moves reads as a screen recording with a filter. When the UI's own motion is the event, hold the focus (`--lock`) and still creep in slowly: `--drift zoom=8% --ease linear`. Small and slow; a zoom is fine.
 - **A clip that ends mid-move, or idles.** Read the `scene:` lines `roll.mjs` prints: they say when the page moves and when it has settled. `--seconds fit` sets the length from them.
 
-When a shot is corrected for a reason not listed here, add it: the next shot gets it for free.
+When a shot is corrected for a reason not listed here, add it: the next shot gets it for free. `references/teaching.md` shows the commonest failures beside a good shot of the same subject.
 
 ## Limits
 
@@ -139,4 +139,4 @@ Stageshow (a separate skill, in the `marketing` plugin of the same marketplace) 
 
 ## The references
 
-`references/look.md`: the anatomy of the look, each camera angle, and lens settings by intent. `references/capture.md`: real apps, faux UI, screenshots, lifting and context. `references/motion.md`: clips, slow motion, the clock, timing from the scene, drift, Stageshow. `references/direct.md`: the decision tree from story and placement to angle, move and interaction. `references/sizes.md`: every `--for` size, where the subject goes in each, and framing by shape. `references/verify.md`: what to check with your eyes, and a hand-over note.
+`references/look.md`: the anatomy of the look, each camera angle, and lens settings by intent. `references/capture.md`: real apps, faux UI, screenshots, lifting and context. `references/motion.md`: clips, slow motion, the clock, timing from the scene, drift, Stageshow. `references/direct.md`: the decision tree from story and placement to angle, move and interaction. `references/sizes.md`: every `--for` size, where the subject goes in each, and framing by shape. `references/teaching.md`: bad and good shots of one subject, side by side. `references/verify.md`: what to check with your eyes, and a hand-over note.
