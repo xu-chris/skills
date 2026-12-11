@@ -8,15 +8,24 @@ What makes the shot read as a photograph of a product rather than a screenshot w
 
 **The subject.** One element, in focus, large. Its text should be the largest text in the frame. If it is a popover, menu, dialog or card that sits over the page, it gets a broad shadow that sets it above the surface. If it is part of the page (a row, a line, a control), it stays in the plane and focus alone picks it out.
 
-**The focus area.** Focus is an oval in the frame, laid over the subject, round or elongated as the subject is. Inside it everything is sharp whatever its depth. It is drawn a little inside the subject's bounding box (`--oval`, default 0.8 of it), so the subject's far corners and edges soften slightly: that is what embeds a popover in its background instead of leaving a crisp cut-out on a blurred page. The reference shots measure the same way: the sharp region is an elongated oval near the middle, about a tenth to a sixth of the frame.
+**The band of focus.** A macro lens has a flat field: its focal plane is a sheet, and a tilted surface meets that sheet along a line. What is sharp is a strip either side of that line, right across the frame. On a real table the strip's length along the depth axis is the depth of field divided by the sine of the camera's angle to the surface, so a grazing angle stretches it and a steep one thins it. Lines of equal depth are parallel on the surface, so perspective draws the strip as a trapezoid: broad where the surface is near the lens, tapering away. There is no round pool of focus in a photograph of a flat thing, and none here.
 
-**Depth of field.** Outside the oval the lens is wide open: blur grows with distance from the focal plane, nearer and farther alike (`--aperture`), fading in over the oval's rim so there is no step. The blur is a disc, as a lens draws it, with a softened rim so thin type doesn't double.
+The band is sized to its subject, not to a T-stop: a UI has no millimetres to compute one from. It is as deep as the subject's farthest corner, times `--band` (default 0.8), so the subject's far corners and edges soften slightly; that is what embeds a popover in its background instead of leaving a crisp cut-out on a blurred page. Blur then grows with depth either side of the band by the thin-lens rule, and along the band there is only a slow softening toward its far ends (`--edge`).
+
+What follows from it:
+
+- **Things beside the subject at its depth are sharp too.** Choose the angle so the band runs through what belongs with the subject (a row's own cells, a popover and its trigger) and away from what competes with it.
+- **The band's direction is the angle's.** Tipped back (`rise`, `fall`, `low`, `desk`), depth runs up the frame and the band lies across it. Turned sideways (`column`, `aisle`, `side`), depth runs across the frame and the band stands upright.
+- **A rack focus needs depth between its two ends.** Two elements in the same band are both sharp; pulling focus between them changes nothing.
+- **Square to the surface there is no depth and no blur.** There is no straight-on look; `over` is the gentlest.
+
+**Depth of field.** Outside the band the lens is wide open: blur grows with distance from the focal plane, nearer and farther alike (`--aperture`), fading in over the band's edge so there is no step. The blur is a disc, as a lens draws it, with a softened rim so thin type doesn't double.
 
 **Depth by shadow.** A popover, menu or dialog stays exactly where the page drew it and throws a broad, dark, soft shadow onto the surface (`--shadow`, `--shadow-spread`). That shadow, wider and darker than a UI would ship with, is what makes it read as sitting above the page; the reference shots do the same. Raising the element off the surface (`--lift`) adds parallax but uncovers a strip of surface the capture never saw, which shows as a smooth band beside it: keep it at 0, or small. `--under N` adds a pool of blur around the element; off by default, because it reads as a smudge.
 
-**Field blur.** Blur that grows with distance from the focus area regardless of depth (`--edge`). It softens what lies beside the subject at the subject's own depth, which depth of field alone would leave razor sharp across the whole frame.
+**Field blur.** A softening toward the far ends of the band, whatever the depth (`--edge`): the middle of the band, over the subject, is the sharpest part of the picture, and its ends at the frame's sides are a little softer, as the edge of a lens's field is.
 
-**Context.** What the subject needs beside it to be understood is brought into the focus area (`--with`): the oval stretches and slides until that element's center is inside its sharp part. The button a menu hangs from, a column header. One or two things; each one pulls focus away from the far side of the subject.
+**Context.** What the subject needs beside it to be understood is brought into the band (`--with`): the band deepens until that element's center is inside its sharp part. The button a menu hangs from, a column header. One or two things; each one pulls focus away from the far side of the subject.
 
 **Vignette.** The light falls off toward the corners, centered a little toward the subject (`--vignette`). Light by default (0.3): in the reference shots the corners keep half or more of the center's brightness. On a dark UI it can go further (0.6 to 0.8: corners near black, the subject in a pool of light); on a light UI keep it at 0.3 or less or it looks dirty.
 
@@ -36,11 +45,13 @@ with A the aperture's diameter and f the focal length. Three things follow, and 
 - **Aperture is the control.** `--aperture` is A, expressed as blur per 100px of depth at the focal plane. Wider gives a shallower depth of field; nothing else does at a given framing.
 - **Distance and focal length cancel at one framing.** Depth of field is roughly 2NCU^2 / f^2, and magnification is f / U, so if the subject stays the same size in the frame, changing the camera distance changes perspective but not depth of field. Here: `--distance` alters how strongly the surface converges; the blur at the subject stays as `--aperture` set it.
 
-Two departures from a real lens, both on purpose. The focus area is an oval in the frame rather than a plane in space (a product shot wants its subject sharp, not one line across it), with the thin-lens falloff taking over outside it. And a real lens sums rays over its whole aperture, so a blurred foreground edge is partly see-through; a lifted layer is gathered and laid over the surface with soft coverage, which gives that edge, but nothing here can see behind what the capture shows.
+Two departures from a real lens, both on purpose. The band's depth is set from the subject (so the subject is always held) instead of from an f-number and a sensor size, with the thin-lens falloff taking over outside it. And a real lens sums rays over its whole aperture, so a blurred foreground edge is partly see-through; a lifted layer is gathered and laid over the surface with soft coverage, which gives that edge, but nothing here can see behind what the capture shows.
 
 ## Looks
 
-`--sheet` renders all of them for your subject. Pick by where the rest of the UI is: the surface should run away from the subject into its fullest part.
+`--sheet` renders all of them for your subject. Pick first by the frame's shape, then by where the rest of the UI is: the surface should run away from the subject into its fullest part.
+
+**The frame's shape decides the family.** A landscape frame suits a camera that looks along the surface: depth runs up the frame, the band of focus lies across its width, and there is width to spare for it. Put that in a tall frame and the band is a short strip across a narrow picture, with blur filling the height above and below. A tall frame wants what a photographer does for a vertical macro: turn the camera on its side, so the plane of focus stands upright and a whole column of the subject is sharp from top to bottom (`column`, `aisle`); or go overhead, nearly square to the surface, where the band is deep (`over`). With no `--look`, a frame taller than wide gets `column` and any other gets `rise`; `frame.mjs` tries the family that suits each size.
 
 | Look | Angle | Reads as | Use when |
 |---|---|---|---|
@@ -49,7 +60,9 @@ Two departures from a real lens, both on purpose. The focus area is an oval in t
 | `low` | tilt 61, spin -31, closer lens | Grazing: a thin band of focus, a long blur | A single line or control; a dramatic close-up. Needs a high `--dpr` |
 | `desk` | tilt 36, pan 6, spin -12 | Gentle: most of the UI legible | The surroundings matter almost as much as the subject; docs and changelogs |
 | `side` | tilt 26, pan -34, spin 7 | Turned, not tipped: depth runs left to right | Two things side by side, one in focus; a card beside a list |
-| `flat` | no angle | Focus and vignette only | A straight-on shot that still needs one thing picked out |
+| `column` | tilt 12, pan -40, spin 3 | The camera on its side: the surface falls away to the right, the band of focus runs down the frame | A tall frame (story, reel, 4:5, 9:16 video): a popover, a list, a phone screen, sharp top to bottom |
+| `aisle` | tilt 12, pan 38, spin -3 | Its mirror: the surface falls away to the left | A tall frame whose subject sits on the right of the UI |
+| `over` | tilt 27, pan 4, spin -9, far lens | Overhead, as from a copy stand: a deep band, most of the UI legible | A tall or square frame where the surroundings matter; a result or a number with its panel |
 
 Any flag overrides its part of the look: `--look rise --spin -18` is rise, turned less.
 
@@ -58,14 +71,14 @@ Any flag overrides its part of the look: `--look rise --spin -18` is rise, turne
 | You want | Set |
 |---|---|
 | Only the subject readable, everything else atmosphere | `--aperture 10 --edge 9` |
-| The subject and its immediate neighbors readable | `--aperture 5 --edge 3 --oval 1` |
-| The subject held sharp corner to corner | `--oval 1.4` |
-| A tight pool of focus on the middle of the subject | `--oval 0.5` |
+| The subject and its immediate neighbors readable | `--aperture 5 --edge 3 --band 1` |
+| The subject held sharp corner to corner | `--band 1.2` |
+| A thin line of focus through the middle of the subject | `--band 0.5` |
 | Near-black corners, a pool of light | `--vignette 0.8 --vignette-start 0.25` |
 | A pool of blur beneath a lifted element | `--under 4 --under-reach 240` |
 | More depth | `--shadow 0.85 --shadow-spread 60` |
 | Real parallax under a popover | `--lift 10` (check the band it uncovers) |
-| A light UI | `--light --ground <page color> --vignette 0.25 --shadow 0.3` |
+| A light UI | `--light`; the ground, a softer shadow and a lighter vignette follow the page by themselves |
 
 ## Framing
 

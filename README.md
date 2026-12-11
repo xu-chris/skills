@@ -1,53 +1,84 @@
-# My AI Setup
+# Skills
 
-AI setup for product work, split into installable plugins plus a flat browsing layer.
+Agent skills for product work, grouped into plugins you install one at a time: shaping and building with Shape Up, interface and frontend craft, Elixir, CI security, and product imagery.
 
-This repository follows the same structural idea as Basecamp's `house-skills`: real skill files live inside their owning plugin, while top-level `skills/` contains symlinks for a unified view.
+Each plugin is self-contained. Real skill files live inside their plugin; the top-level `skills/` folder is a flat view of symlinks for browsing and for installers that read a single folder.
 
 ## Install
 
-Install from the marketplace, then choose the plugin you need:
+Add the marketplace once, then install the plugins you want:
 
 ```bash
 /plugin marketplace add xu-chris/skills
-/plugin install shape-up@skills
-/plugin install interface-design@skills
-/plugin install frontend@skills
-/plugin install ai@skills
-/plugin install security@skills
-/plugin install elixir@skills
-/plugin install tools@skills
-/plugin install delivery@skills
-/plugin install marketing@skills
 /plugin install lensshot@skills
 ```
 
-Other agents can install the standalone skills view:
+Other agents can install the flat skills view:
 
 ```bash
 npx skills add xu-chris/skills
 ```
 
-Use `shape-up` for dedicated project setup. Use `elixir` for Elixir/Phoenix/Ash/BEAM projects. Use `delivery` when Basecamp cards are the work queue. Use `interface-design`, `frontend`, `ai`, `security`, and `tools` as user-level setups when you want those capabilities available across projects.
-
-## Plugins
-
-| Plugin | Use | Contents |
+| Plugin | For | Scope |
 | --- | --- | --- |
-| `shape-up` | Dedicated project workflow | Strategy facilitation, frame, shape, bet, kickoff, scope, breadboarding, breadboard reflection, DAG |
-| `interface-design` | User-level design setup | UX design and usability audit skill |
-| `frontend` | User-level frontend setup | Semantic HTML, CSS architecture, layout, accessibility, component patterns |
-| `ai` | AI setup authoring | Skill crafting and install documentation |
-| `security` | CI security setup | GitHub Actions hardening |
-| `elixir` | Elixir/Phoenix/Ash/BEAM setup | Architecture, Ash code, BEAM security, cleanup, dependency updates |
-| `tools` | Tool operation setup | Firecrawl web search, scraping, research, content extraction |
-| `delivery` | Card delivery setup | Basecamp card implementation, expert code review, worktree isolation, verified commits, PR handoff |
-| `marketing` | Product imagery setup | Faux product UI as stills and animated demos |
-| `lensshot` | Product photography setup | Angled, shallow-focus product shots and slow-motion clips of real or faux UI |
+| [`lensshot`](#lensshot) | Angled, shallow-focus product shots and clips of any UI | User |
+| [`marketing`](#marketing) | Faux product UI as stills and animated demos | User |
+| [`shape-up`](#shape-up) | Strategy, framing, shaping, betting and building in scopes | Project |
+| [`delivery`](#delivery) | Taking Basecamp cards from ready to a reviewed pull request | Project |
+| [`interface-design`](#interface-design) | UX behavior, copy, error and empty states, audits | User |
+| [`frontend`](#frontend) | Semantic HTML, CSS architecture, accessibility | User |
+| [`elixir`](#elixir) | Elixir, Phoenix, Ash and BEAM projects | Project |
+| [`security`](#security) | Hardening GitHub Actions | Project or user |
+| [`ai`](#ai) | Writing skills and install docs for agents | User |
+| [`tools`](#tools) | Web search, scraping and research with Firecrawl | User |
 
-## Skills By Plugin
+## lensshot
 
-### shape-up
+Turns a UI into a product shot: the interface tilted in space, one element in focus, the rest falling off into depth-of-field blur. Works on a real app, a faux UI or an existing screenshot, as a hi-res still or a slow-motion clip, sized for Instagram, LinkedIn, Twitter (X) and the web.
+
+[![A release-guard popover in focus on a tilted, blurred release tool](plugins/lensshot/skills/lensshot/examples/gallery/media/guard-rise.jpg)](https://xu-chris.github.io/skills/)
+
+| | | |
+| --- | --- | --- |
+| ![An event card on a light calendar, 4:5](plugins/lensshot/skills/lensshot/examples/gallery/media/social-ig-portrait.jpg) | ![A payout popover on a dark invoicing tool, 3:4](plugins/lensshot/skills/lensshot/examples/gallery/media/social-ig-tall.jpg) | ![An event card on a dark calendar, 4:5](plugins/lensshot/skills/lensshot/examples/gallery/media/social-li-portrait.jpg) |
+
+More stills, real websites, camera moves and social sizes, each with its command, on the [results page](https://xu-chris.github.io/skills/).
+
+```bash
+/plugin install lensshot@skills
+```
+
+| Skill | Description |
+| --- | --- |
+| [lensshot](skills/lensshot) | Shoot angled product shots of a UI through a simulated wide-aperture lens, as hi-res stills or slow-motion clips |
+
+It plans before it renders: `direct.mjs` chooses the angle, camera move and length from the story and where it will be shown, `frame.mjs` finds a framing that passes at each size, and a gate checks every shot's geometry.
+
+## marketing
+
+Builds product UI that never existed: browser and app windows, dashboards, phones and notifications that look like a real product, as a still illustration or an animated demo with a cursor.
+
+![A dark bento of faux product UI built with Stageshow, filmed with Lensshot](plugins/lensshot/skills/lensshot/examples/gallery/media/stage-dark-bento.jpg)
+
+```bash
+/plugin install marketing@skills
+```
+
+| Skill | Description |
+| --- | --- |
+| [stageshow](skills/stageshow) | Build faux product UI that looks like a real product, as a still illustration or an animated demo with a cursor |
+
+Stageshow builds the scene and its motion; Lensshot can film it.
+
+Stageshow is by [Benji Taylor](https://benji.org/stageshow), MIT licensed, and is included here with its license. Its home is [benjitaylor/skills](https://github.com/benjitaylor/skills).
+
+## shape-up
+
+The Shape Up workflow as skills and commands, from a raw idea to scoped build work, for a project that works in bets.
+
+```bash
+/plugin install shape-up@skills
+```
 
 | Skill | Description |
 | --- | --- |
@@ -61,32 +92,67 @@ Use `shape-up` for dedicated project setup. Use `elixir` for Elixir/Phoenix/Ash/
 | [scope](skills/scope) | Break one scope into concrete tasks at the start of that scope |
 | [dag](skills/dag) | Render scope or task dependency graphs |
 
-### interface-design
+| Command | What it does |
+| --- | --- |
+| `/shape-up:frame` | Examine a candidate idea and produce a problem statement |
+| `/shape-up:shape` | Define solution elements, breadboard, rabbit holes, dos, and won't-dos |
+| `/shape-up:bet` | Decide whether to commit build time |
+| `/shape-up:kickoff` | Tour the concept and map vertical scopes |
+| `/shape-up:scope` | Break one scope into concrete tasks |
+| `/shape-up:dag` | Generate a dependency graph for scopes or tasks |
+
+It also installs a ripple-check hook. When a Markdown file carries `shaping: true` in the first five lines of its frontmatter, the hook reminds the agent to keep downstream shaping documents consistent:
+
+- Breadboard diagram changed: update affordance tables first, then re-render Mermaid.
+- Requirements in `shape.md` changed: update the Fit Check and `slices.md` when needed.
+- Shape parts changed: update the Fit Check.
+- `slices.md` changed: update affected `S#-plan.md` files.
+- `S#-plan.md` changed: update the slice summary in `slices.md` if scope changed.
+
+## delivery
+
+For teams whose work queue is Basecamp cards: takes a card through implementation in an isolated worktree, verification, an expert code review, a pull request and the card update.
+
+```bash
+/plugin install delivery@skills
+```
+
+| Skill | Description |
+| --- | --- |
+| [programming-a-card](skills/programming-a-card) | Take a Basecamp card from ready to implemented with evidence, review, PR, and card updates |
+| [code-review-expert](skills/code-review-expert) | Review diffs with senior-engineer rigor for bugs, architecture, security, tests, and removal candidates |
+
+## interface-design
+
+How an interface should behave and what it should say: forms, errors, empty states, copy, and audits of an existing screen.
+
+```bash
+/plugin install interface-design@skills
+```
 
 | Skill | Description |
 | --- | --- |
 | [ux-design](skills/ux-design) | Design UI behavior, copy, errors, empty states, and audits |
 
-### frontend
+## frontend
+
+Markup and styles that last: semantic HTML, CSS architecture, layout, accessibility and component patterns.
+
+```bash
+/plugin install frontend@skills
+```
 
 | Skill | Description |
 | --- | --- |
 | [frontend-craft](skills/frontend-craft) | Write and review semantic, accessible HTML and maintainable CSS |
 
-### ai
+## elixir
 
-| Skill | Description |
-| --- | --- |
-| [skill-crafting](skills/skill-crafting) | Create, edit, and refine agent skills through co-development and eval loops |
-| [install-md](skills/install-md) | Create installation docs optimized for autonomous agent execution |
+For Elixir, Phoenix, Ash and BEAM projects: architecture, Ash code, security hardening, cleanup passes and dependency updates.
 
-### security
-
-| Skill | Description |
-| --- | --- |
-| [harden-github-actions](skills/harden-github-actions) | Resolve zizmor warnings and harden GitHub Actions workflows |
-
-### elixir
+```bash
+/plugin install elixir@skills
+```
 
 | Skill | Description |
 | --- | --- |
@@ -96,45 +162,42 @@ Use `shape-up` for dedicated project setup. Use `elixir` for Elixir/Phoenix/Ash/
 | [codebase-cleanup](skills/codebase-cleanup) | Run focused BEAM cleanup and remediation passes |
 | [updating-dependencies](skills/updating-dependencies) | Update Elixir/Phoenix dependencies safely |
 
-### tools
+## security
+
+Hardens CI: resolves zizmor findings and tightens GitHub Actions workflows.
+
+```bash
+/plugin install security@skills
+```
+
+| Skill | Description |
+| --- | --- |
+| [harden-github-actions](skills/harden-github-actions) | Resolve zizmor warnings and harden GitHub Actions workflows |
+
+## ai
+
+For writing the setup itself: crafting agent skills and install documentation an agent can follow unattended.
+
+```bash
+/plugin install ai@skills
+```
+
+| Skill | Description |
+| --- | --- |
+| [skill-crafting](skills/skill-crafting) | Create, edit, and refine agent skills through co-development and eval loops |
+| [install-md](skills/install-md) | Create installation docs optimized for autonomous agent execution |
+
+## tools
+
+Live-web work through the Firecrawl CLI: search, scraping, research and content extraction.
+
+```bash
+/plugin install tools@skills
+```
 
 | Skill | Description |
 | --- | --- |
 | [firecrawl](skills/firecrawl) | Use Firecrawl CLI for web search, scraping, research, and extraction |
-
-### delivery
-
-| Skill | Description |
-| --- | --- |
-| [programming-a-card](skills/programming-a-card) | Take a Basecamp card from ready to implemented with evidence, review, PR, and card updates |
-| [code-review-expert](skills/code-review-expert) | Review diffs with senior-engineer rigor for bugs, architecture, security, tests, and removal candidates |
-
-### marketing
-
-| Skill | Description |
-| --- | --- |
-| [stageshow](skills/stageshow) | Build faux product UI that looks like a real product, as a still illustration or an animated demo with a cursor |
-
-### lensshot
-
-[Results page](https://xu-chris.github.io/skills/)
-
-| Skill | Description |
-| --- | --- |
-| [lensshot](skills/lensshot) | Shoot angled product shots of a UI through a simulated wide-aperture lens, as hi-res stills or slow-motion clips |
-
-## Commands
-
-Top-level `commands/` mirrors plugin commands with symlinks for browsing.
-
-| Command | Plugin | What it does |
-| --- | --- | --- |
-| `/shape-up:frame` | shape-up | Examine a candidate idea and produce a problem statement |
-| `/shape-up:shape` | shape-up | Define solution elements, breadboard, rabbit holes, dos, and won't-dos |
-| `/shape-up:bet` | shape-up | Decide whether to commit build time |
-| `/shape-up:kickoff` | shape-up | Tour the concept and map vertical scopes |
-| `/shape-up:scope` | shape-up | Break one scope into concrete tasks |
-| `/shape-up:dag` | shape-up | Generate a dependency graph for scopes or tasks |
 
 ## Structure
 
@@ -187,21 +250,12 @@ Run validation before publishing:
 bin/ci
 ```
 
-## Hooks
-
-`shape-up` includes a ripple-check hook. It fires when a Markdown file carries `shaping: true` in the first five lines of frontmatter and reminds the agent to keep downstream shaping documents consistent:
-
-- Breadboard diagram changed: update affordance tables first, then re-render Mermaid.
-- Requirements in `shape.md` changed: update the Fit Check and `slices.md` when needed.
-- Shape parts changed: update the Fit Check.
-- `slices.md` changed: update affected `S#-plan.md` files.
-- `S#-plan.md` changed: update the slice summary in `slices.md` if scope changed.
-
 ## Sources
 
 - [Shape Up](https://basecamp.com/shapeup)
 - [rjs/shaping-skills](https://github.com/rjs/shaping-skills)
 - [obra/superpowers](https://github.com/obra/superpowers)
+- [Stageshow](https://benji.org/stageshow) by Benji Taylor
 - [basecamp/house-skills](https://github.com/basecamp/house-skills)
 
 [MIT License](LICENSE)

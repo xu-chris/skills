@@ -55,6 +55,9 @@ function measureInPage(q) {
   }
 
   const out = { missing: [], viewport: { w: innerWidth, h: innerHeight } }
+  // The page's own background, for the ground past its edge
+  const solid = (el) => { const m = /rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/.exec(getComputedStyle(el).backgroundColor); return m && (m[4] === undefined || Number(m[4]) > 0.9) ? '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('') : null }
+  out.background = (q.plane && document.querySelector(q.plane) && solid(document.querySelector(q.plane))) || solid(document.body) || solid(document.documentElement)
   let planeBox = { x: 0, y: 0, width: innerWidth, height: innerHeight }
   let planeRadius = 0
   if (q.plane) {
@@ -111,6 +114,40 @@ function measureInPage(q) {
       out.kept.push(`its trigger <${trigger.tagName.toLowerCase()}> "${(trigger.innerText || trigger.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40)}"`)
     }
   }
+  // Where the surface carries something to look at: text, pictures, controls.
+  // A coarse grid over the plane, one character per cell, so the gate can tell
+  // bare surface from UI. Blurred, bare surface is as empty as the ground.
+  if (q.ink) {
+    const cell = 16
+    const [cols, rows] = [Math.max(1, Math.ceil(planeBox.width / cell)), Math.max(1, Math.ceil(planeBox.height / cell))]
+    const grid = new Uint8Array(cols * rows)
+    const mark = (r) => {
+      const [x0, y0, x1, y1] = [r.left - planeBox.x, r.top - planeBox.y, r.right - planeBox.x, r.bottom - planeBox.y]
+      if (x1 <= 0 || y1 <= 0 || x0 >= planeBox.width || y0 >= planeBox.height || x1 - x0 < 1 || y1 - y0 < 1) return
+      for (let j = Math.max(0, Math.floor(y0 / cell)); j <= Math.min(rows - 1, Math.floor((y1 - 0.01) / cell)); j++) for (let i = Math.max(0, Math.floor(x0 / cell)); i <= Math.min(cols - 1, Math.floor((x1 - 0.01) / cell)); i++) grid[j * cols + i] = 1
+    }
+    const shown = (el) => (el.checkVisibility ? el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) : visible(el))
+    const root = (q.plane && document.querySelector(q.plane)) || document.body
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    const range = document.createRange()
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.nodeValue.trim() || !n.parentElement || !shown(n.parentElement)) continue
+      range.selectNodeContents(n)
+      for (const r of range.getClientRects()) mark(r)
+    }
+    const area = planeBox.width * planeBox.height
+    const paints = (s) => /^rgba?\((?!0, 0, 0, 0\))/.test(s.backgroundColor) && !/, 0(\.0\d*)?\)$/.test(s.backgroundColor)
+    for (const el of root.querySelectorAll('*')) {
+      const r = el.getBoundingClientRect()
+      if (r.width < 4 || r.height < 4 || !shown(el)) continue
+      if (el.matches('img,svg,canvas,video,picture,input,textarea,select,[role=img],[role=checkbox],[role=switch],[role=slider],[role=progressbar]')) { mark(r); continue }
+      // A small painted thing is a control or a mark: a chip, a dot, an avatar, a toggle
+      if (r.width * r.height > area * 0.03 || r.width > 360 || r.height > 120) continue
+      const s = getComputedStyle(el)
+      if (paints(s) || s.backgroundImage !== 'none' || parseFloat(s.borderTopWidth) > 0) mark(r)
+    }
+    out.ink = { cell, cols, rows, lines: Array.from({ length: rows }, (_, j) => Array.from(grid.subarray(j * cols, (j + 1) * cols)).join('')) }
+  }
   return out
 }
 
@@ -142,8 +179,9 @@ export async function openPage(browser, o, { initScript, onNote = () => {} } = {
   if (o.hover) await page.locator(o.hover).first().hover({ timeout: 10000 })
   await page.waitForTimeout(o.wait)
 
-  const measure = async () => {
-    const m = await page.evaluate(measureInPage, { plane: o.plane, focus: o.focus, focusText: o.focusText, layers: o.layers, keep: o.keep })
+  // `ink`: also map where the surface carries content (for the gate; costs a walk of the page)
+  const measure = async ({ ink = false } = {}) => {
+    const m = await page.evaluate(measureInPage, { plane: o.plane, focus: o.focus, focusText: o.focusText, layers: o.layers, keep: o.keep, ink })
     if (m.error) throw new Error(m.error)
     if (o.rect) m.subject = { ...o.rect }
     const point = o.focusAt ? { x: o.focusAt[0], y: o.focusAt[1] } : m.subject ? { x: m.subject.x + m.subject.w / 2, y: m.subject.y + m.subject.h / 2 } : null

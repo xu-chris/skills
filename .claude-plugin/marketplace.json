@@ -129,7 +129,7 @@
     {
       "name": "marketing",
       "source": "./plugins/marketing",
-      "description": "Marketing imagery skills for faux product UI as stills and animated demos.",
+      "description": "Marketing imagery skills for faux product UI as stills and animated demos. Packages Stageshow by Benji Taylor (MIT).",
       "author": {
         "name": "Chris Xu"
       },

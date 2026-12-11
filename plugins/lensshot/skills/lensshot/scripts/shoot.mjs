@@ -18,6 +18,7 @@
 //               subject:      the focus element is cut, outside, or too small
 //               soft subject: the focus element's corners blur more than a soft edge
 //               soft source:  the capture is too small for this zoom and scale
+//               bare:         too much of the frame is bare surface: nothing on it
 //               flat:         no blur anywhere worth the name
 //               deep focus:   most of the UI is sharp; no wide aperture
 //   --json    print the resolved shot (camera, layers, lens) as JSON
@@ -27,7 +28,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { launch } from './browser.mjs'
-import { fanOut, helpFrom, parse, resolveShot, shotOptions, sizeList, sourceOptions } from './args.mjs'
+import { fanOut, fitLensToPage, helpFrom, parse, resolveShot, shotOptions, sizeList, sourceOptions } from './args.mjs'
 import { openLens } from './lens.mjs'
 import { openImage, openPage } from './source.mjs'
 import { LOOKS, camera, judge } from './optics.mjs'
@@ -71,9 +72,11 @@ try {
     capture = { dpr: src.dpr }
   } else {
     const page = await openPage(browser, src, { onNote: (n) => notes.push(n) })
-    const m = await page.measure()
+    const m = await page.measure({ ink: true })
     if (m.missing.length) await die(`not found on the page: ${m.missing.join('; ')}. Check the selector, or open the state it lives in with --click or --prepare.`)
     measured = m
+    const fitted = fitLensToPage(o, opt, m)
+    if (fitted) notes.push(fitted)
     const shotBuffer = await page.capture(m.planeBox)
     await lens.setImage(shotBuffer.buffer, shotBuffer.mime)
     capture = { dpr: src.dpr }

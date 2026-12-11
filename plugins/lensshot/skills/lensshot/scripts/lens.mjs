@@ -5,9 +5,9 @@
 // For every output pixel and every layer (the plane, then each lifted
 // element, lowest first) it:
 //   1. unprojects the pixel onto that layer's plane (optics.mjs has the math),
-//   2. sizes the circle of confusion there: nothing inside the oval focus
+//   2. sizes the circle of confusion there: nothing inside the band of focus
 //      area; outside it, depth from the focal plane times the aperture, plus a
-//      blur that grows with distance from the oval,
+//      blur that grows with depth either side of the band,
 //   3. gathers the capture over a disc of that radius (a golden-angle spiral,
 //      so out-of-focus points become discs the way a wide-open lens draws
 //      them, not gaussian smudges), each tap unprojected on its own and read
@@ -39,7 +39,8 @@ uniform vec2 uRes;          // canvas pixels
 uniform float uScale;       // canvas pixels per frame CSS px
 uniform vec3 uR1, uR2, uR3; // columns of the rotation
 uniform float uD, uF, uZoom;
-uniform vec4 uOval;         // the focus area in the frame: center, radii
+uniform vec4 uBand;         // the band of focus: its direction in the frame, half-depth, half-length
+uniform vec2 uMid;          // its middle, in the frame
 uniform vec2 uAt;
 uniform vec3 uFocus;        // focus point on the plane, and the focal height
 uniform vec4 uRect[MAXL];   // x, y, w, h on the plane
@@ -87,10 +88,6 @@ float hash(vec2 p) {
 void main() {
   vec2 frag = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uScale;
   vec2 q = frag - uAt;
-  // Distance from the focus area, in its own radii: inside the oval is sharp
-  float rho = length((frag - uOval.xy) / uOval.zw);
-  float open = smoothstep(0.8, 2.6, rho);
-  float field = uEdge * smoothstep(0.9, 3.0, rho);
   float spin = hash(gl_FragCoord.xy + uSeed) * 6.2831853;
   vec3 acc = vec3(0.0);
   float accA = 0.0;
@@ -129,6 +126,12 @@ void main() {
     // Thin lens: the blur disc is A * |Z - Z0| / Z, with object distance Z = uD - hit.z.
     // So what is nearer than the focal plane blurs faster than what is farther
     float thin = uD / max(uD - hit.z, uD * 0.25);
+    // A flat-field lens over a tilted surface is sharp where the surface meets the
+    // focal plane: a band across the frame, not a spot. Its depth is how far a point
+    // is from that plane; along the band only a slow falloff toward the frame's sides
+    float r = length(vec2(abs(hit.z) / uBand.z, abs(dot(frag - uMid, uBand.xy)) / uBand.w));
+    float open = smoothstep(0.8, 2.6, r);
+    float field = uEdge * smoothstep(0.9, 3.0, r);
     float c = min(uMaxBlur, open * uAperture * uZoom * abs(hit.z) / 100.0 * thin + field + uUnder * under);
     if (L > 0 && sdHere > c * perCss * 1.3 + 3.0) continue;
 
@@ -257,7 +260,7 @@ function runtime(FRAGMENT, MAX_LAYERS) {
       return { width: texSize[0], height: texSize[1] }
     },
 
-    // u: { cam:{R,d,f,at,focus,oval}, zoom, dpr, scale, layers:[{x,y,w,h,r,z}], lens:{...}, seed }
+    // u: { cam:{R,d,f,at,focus,band}, zoom, dpr, scale, layers:[{x,y,w,h,r,z}], lens:{...}, seed }
     render(u) {
       const { cam, lens } = u
       gl.uniform1i(U('uTex'), 0)
@@ -272,7 +275,8 @@ function runtime(FRAGMENT, MAX_LAYERS) {
       gl.uniform1f(U('uD'), cam.d)
       gl.uniform1f(U('uF'), cam.f)
       gl.uniform1f(U('uZoom'), u.zoom)
-      gl.uniform4f(U('uOval'), cam.oval.x, cam.oval.y, cam.oval.rx, cam.oval.ry)
+      gl.uniform4f(U('uBand'), cam.band.x, cam.band.y, cam.band.depth, cam.band.length)
+      gl.uniform2f(U('uMid'), cam.band.cx, cam.band.cy)
       gl.uniform2f(U('uAt'), cam.at[0], cam.at[1])
       gl.uniform3f(U('uFocus'), cam.focus[0], cam.focus[1], cam.focus[2])
       const layers = u.layers.slice(0, MAX_LAYERS)

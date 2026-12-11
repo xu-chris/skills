@@ -19,9 +19,28 @@ It drives anything built on those clocks: CSS, the Web Animations API, React and
 - **As the page settles** (default): the clip starts wherever the scene is after load and `--wait`. Fine for a loop; arbitrary for a one-off entrance.
 - **`--start-at <mark>`**: wait until an element carries `data-mark="<mark>"`. A Stageshow stage sets it from `act.mark('<mark>')`, so `--start-at deploy` begins on that beat. On your own page, set the attribute when the moment arrives.
 - **`--delay N`**: then let the scene run N ms more in real time.
+- **`--skip N`**: once the clock is held, step N ms of the scene's own time before the first frame. Exact, and it works with `--from-load`, where `--delay` cannot (the page is held, so waiting moves nothing).
 - **`--from-load`**: hold the clock from the page's first line, so the clip begins at the scene's own time zero and an entrance plays from its first frame. Only for self-contained pages: one that needs timers to finish booting never will, and the script says so.
 
 `--seconds` is the clip's length; it shows `seconds × speed` of the scene. A 2.4 s beat at `--speed 0.4` needs `--seconds 6`. The script prints both.
+
+## What a push does to focus
+
+`--drift zoom=` moves the camera, it does not zoom the lens: a dolly in. Three things change together, as they do on a rig. The subject grows. The perspective steepens, because the same lens is now closer (the camera distance falls as the zoom rises). And the lens holds less depth: depth of field falls faster than the magnification rises, so the band of focus is deepest at the wide end and thins onto the subject as the camera arrives; a 30% push starts with a band about half again as deep as it ends. The gate judges deep focus where the camera is closest. `--band` is the band at the move's tightest frame. Pulling out runs it backwards: focus opens up as the surroundings come in.
+
+## Timing from the scene
+
+Before it draws anything, `roll.mjs` opens the page once more and plays the clip's whole span on the held clock, only measuring. That takes seconds. From it:
+
+- **`scene:` lines** say when the page moves and when it has settled, in the clip's seconds: `the page moves 0.4s-3.1s of 6s and has settled by 3.1s`. It warns when the clip cuts the scene off mid-move, when its tail shows nothing new, and when nothing happens for the first few seconds (with the `--skip` that fixes it). Movement is the DOM changing and transitions or animations running; an endless spinner does not count.
+- **`marks:`** lists every `data-mark` the scene passes and when.
+- **`--seconds fit`** sets the length to a beat (1.4 s) after the scene settles, between 3 and 20 s.
+- **The gate checks the move's first, middle and last frame against the page as it is at each of those moments**, before rendering. A travel to an element that only appears, or moves, during the clip ends where that element is at the end. A failure says `clip failed before rendering`.
+- **`--rack-at`** (below) can name a mark, because the mark's time is known.
+
+`node scripts/scout.mjs <source> --focus <sel> --then <sel>` prints the same timeline without a clip, with when each named element appears, first changes and has settled, and suggests `--skip` and `--seconds`. `frame.mjs` takes the move's flags and runs the same play-through, so the framing it returns holds from the first frame to the last. `direct.mjs` uses both.
+
+The play-through needs the held clock: with `--clock real` there is none, the last frame is checked from the first frame's layout, and `--rack-at` takes seconds. `--no-scout` skips it.
 
 ## Focus that follows
 
@@ -33,7 +52,7 @@ If the subject doesn't exist yet on the first frame (a row about to be inserted)
 
 The camera moves **along** the UI. It does not turn around it. Think of filming a car's interior: the camera glides over the dashboard on a slider at one angle, a shallow band of focus passing over stitching and dials. A camera that rotates around a flat UI reads as a 3D demo; `roll.mjs` has no rotation key, and says so if asked.
 
-**Tracking shot.** `--travel-to <selector>` starts with the focus element under the middle of the frame and ends with the target there; `--travel dx,dy` moves by a distance on the page instead. The angle, the zoom and the focus area stay fixed in the frame: focus is always what is under the middle (the `--at` position), so elements come into focus as they arrive and leave it as they go. The move ramps up and down along the `--ease` curve.
+**Tracking shot.** `--travel-to <selector>` starts with the focus element under the middle of the frame and ends with the target there; `--travel dx,dy` moves by a distance on the page instead. The angle, the zoom and the band of focus stay fixed in the frame: focus is always at the depth of what is under the middle (the `--at` position), so elements come into focus as they arrive and leave it as they go. Travel along the band (down a column at `column`, along a row at `rise`) and things stay sharp as they pass; travel across it and each thing crosses the band in turn. The move ramps up and down along the `--ease` curve.
 
 - Go closer than a still: `--zoom` 2.2 to 4, with `--dpr` 4 or 5. A tracking shot is a macro.
 - Travel along something: a row, a column of rules, from a control to what it changed. Start and end on things worth reading, and keep both inside the UI, away from its edge, or the first or last frames show empty ground (`ground:`).
@@ -42,7 +61,7 @@ The camera moves **along** the UI. It does not turn around it. Think of filming 
 
 **Push in, pull out.** `--drift zoom=0.3` eases the zoom over the clip, centered on the still's value; a negative value pulls out. A push draws the eye onto a detail; a pull-out starts on the detail and gives it its surroundings. `--drift x=,y=` shifts where the subject sits in the frame. Hold the camera still when the UI itself is doing something large: two motions compete.
 
-**Rack focus.** `--rack-to <selector>` holds the camera and pulls focus from the focus element to another: the frame does not move, the sharp area does, pausing on each end. It is the quietest move and often the best one for two related things: a control and its result, a label and its number. Both ends must be in the frame from the start, so frame wider than a tracking shot (`--zoom` 1.6 to 2.2) and place the first subject off-center with `--at`. It does not combine with travel.
+**Rack focus.** `--rack-to <selector>` holds the camera and pulls focus from the focus element to another: the frame does not move, the sharp area does, pausing on each end. `--rack-at` says when the pull lands: a time in the clip (`--rack-at 3.2`) or a mark the scene passes (`--rack-at saved`), so focus arrives as the thing changes; `--rack-over` is how long the pull takes (default about a third of the clip, at least 0.8 s). Without `--rack-at` the pull sits in the middle of the clip. Focus is a band across the surface, so the two ends must lie at different depths: `roll.mjs` prints `rack:` when they share a band, and names the looks whose depth runs between them. It is the quietest move and often the best one for two related things: a control and its result, a label and its number. Both ends must be in the frame from the start, so frame wider than a tracking shot (`--zoom` 1.6 to 2.2) and place the first subject off-center with `--at`. It does not combine with travel.
 
 ## The moves, and which to use
 
@@ -85,7 +104,7 @@ Or give four handles: `--ease 0.3,0,0.2,1`.
 - **Give the ramps time.** A quarter to a third of the clip should be easing in and out. With `gentle` that is built in; it is why short clips of long moves look rushed. Lengthen `--seconds` before steepening the curve.
 - **No overshoot.** Handles outside 0..1 on the y axis (bounce, elastic) rock the camera past the plane of focus; the script refuses them.
 - **One curve for everything in the clip.** Travel, push and focus share `--ease`, so focus never drifts off the subject mid-ramp.
-- **A little more depth of field while moving.** Rigs stop down for a move so the subject stays readable. Here: `--aperture 5` or `--oval 1` on a tracking shot if the subject is hard to follow.
+- **A little more depth of field while moving.** Rigs stop down for a move so the subject stays readable. Here: `--aperture 5` or `--band 1` on a tracking shot if the subject is hard to follow.
 
 ## Speed
 

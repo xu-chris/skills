@@ -66,6 +66,18 @@ if (run.status === 0) {
   check('the subject is sharper than the far UI', stats.subject.edge > stats.far.edge * 1.5, `edge ${stats.subject.edge.toFixed(2)} vs ${stats.far.edge.toFixed(2)}`)
   check('the corner falls off (vignette, ground)', stats.corner.mean < stats.subject.mean, `mean ${stats.corner.mean.toFixed(1)}`)
 }
+// 4. The framing finder agrees with the gate: what it proposes for a tall frame passes when shot
+{
+  const found = spawnSync('node', [join(root, 'scripts/frame.mjs'), join(root, 'examples/tideway/index.html'), '--focus', '[data-lens=guard]', '--for', 'ig-story', '--top', '1', '--json'], { encoding: 'utf8' })
+  let flags = null
+  try { flags = JSON.parse(found.stdout)[0].passes[0] } catch {}
+  check('frame.mjs finds a framing for a 9:16 frame', !!flags, flags ?? found.stderr.trim())
+  if (flags) {
+    const shot = spawnSync('node', [join(root, 'scripts/shoot.mjs'), join(root, 'examples/tideway/index.html'), '--focus', '[data-lens=guard]', ...flags.split(' '), '--gate', '--out', join(dir, 'story.jpg')], { encoding: 'utf8' })
+    check('and the shot it proposes passes the gate', shot.status === 0, shot.stdout.split('\n').filter((l) => /^[a-z ]+:/.test(l) && !/^(shot|look|focus)/.test(l)).join(' | '))
+  }
+}
+
 rmSync(dir, { recursive: true, force: true })
 console.log(failed ? `selftest failed: ${failed} check(s)` : 'selftest passed')
 process.exit(failed ? 1 : 0)
