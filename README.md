@@ -40,9 +40,9 @@ Turns a UI into a product shot: the interface tilted in space, one element in fo
 
 | | | |
 | --- | --- | --- |
-| ![An event card on a light calendar, 4:5](plugins/lensshot/skills/lensshot/examples/gallery/media/social-ig-portrait.jpg) | ![A payout popover on a dark invoicing tool, 3:4](plugins/lensshot/skills/lensshot/examples/gallery/media/social-ig-tall.jpg) | ![An event card on a dark calendar, 4:5](plugins/lensshot/skills/lensshot/examples/gallery/media/social-li-portrait.jpg) |
+| ![An event card in focus on a dark calendar](plugins/lensshot/skills/lensshot/examples/gallery/media/cadence-dark-event.jpg) | ![A payout popover on a light invoicing tool](plugins/lensshot/skills/lensshot/examples/gallery/media/ledger-light-pay.jpg) | ![One highlighted line of code in focus](plugins/lensshot/skills/lensshot/examples/gallery/media/code-low.jpg) |
 
-More stills, real websites, camera moves and social sizes, each with its command, on the [results page](https://xu-chris.github.io/skills/).
+More stills, real websites, camera moves and social sizes, each with its prompt, on the [results page](https://xu-chris.github.io/skills/).
 
 ```bash
 /plugin install lensshot@skills
@@ -57,8 +57,6 @@ It plans before it renders: `direct.mjs` chooses the angle, camera move and leng
 ## marketing
 
 Builds product UI that never existed: browser and app windows, dashboards, phones and notifications that look like a real product, as a still illustration or an animated demo with a cursor.
-
-![A dark bento of faux product UI built with Stageshow, filmed with Lensshot](plugins/lensshot/skills/lensshot/examples/gallery/media/stage-dark-bento.jpg)
 
 ```bash
 /plugin install marketing@skills
