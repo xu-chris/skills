@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lensshot: angled, shallow-focus product shots of UI</title>
+<meta name="description" content="An agent skill that shoots real or faux UI at an angle through a simulated wide-aperture lens, as hi-res stills and slow-motion clips.">
+<meta property="og:title" content="Lensshot">
+<meta property="og:description" content="Angled, shallow-focus product shots and slow-motion clips of real or faux UI.">
+<meta property="og:image" content="media/guard-rise.jpg">
+<style>
+  /* Tokens and type follow chrisxu.me */
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f4f5f7, #0e0e10);
+    --card: light-dark(#ffffff, #1c1c20);
+    --ink: light-dark(#17181b, #ededef);
+    --ink-2: light-dark(#696c73, #a1a1a8);
+    --ink-3: light-dark(#989ba3, #6e6e76);
+    --line: light-dark(#e9eaee, #2a2a2e);
+    --chip: light-dark(#f0f1f4, #25252a);
+    --chip-hover: light-dark(#e5e7eb, #2e2e34);
+    --focus: light-dark(#2f6fdb, #6fa0ff);
+    --shadow: 0 1px 2px light-dark(rgb(23 23 26 / .08), rgb(0 0 0 / .4)), 0 4px 10px light-dark(rgb(23 23 26 / .06), rgb(0 0 0 / .4)), 0 12px 32px light-dark(rgb(23 23 26 / .14), transparent);
+    --font: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, monospace;
+    --column: 640px;
+    --wide: 1120px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+  header, main, footer { margin: 0 auto; padding-inline: 16px; }
+  header, footer { max-width: calc(var(--column) + 32px); }
+  main { max-width: calc(var(--wide) + 32px); }
+  header { padding-top: 64px; }
+  h1 { margin: 0 0 24px; font-size: 34px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+  .lede { margin: 0 0 24px; font-size: 18px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+  a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--ink-3); }
+  a:hover { text-decoration-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; }
+  nav a { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--chip); font-size: 13px; font-weight: 500; text-decoration: none; }
+  nav a:hover { background: var(--chip-hover); }
+  .hero { display: block; width: 100%; max-width: var(--wide); height: auto; margin: 40px auto 0; border-radius: 16px; box-shadow: var(--shadow); }
+  .hero-wrap { padding-inline: 16px; }
+  section { scroll-margin-top: 24px; }
+  h2 { margin: 80px 0 4px; font-size: 20px; font-weight: 700; line-height: 1.4; letter-spacing: -0.01em; }
+  h2 + p { margin: 0 0 24px; max-width: var(--column); color: var(--ink-2); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); gap: 24px; }
+  figure { margin: 0; padding: 12px 12px 0; background: var(--card); border-radius: 16px; box-shadow: var(--shadow); }
+  figure img, figure video { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 8px; background: var(--chip); }
+  figcaption { padding: 16px 8px 20px; }
+  figcaption b { display: block; font-size: 16px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.4; }
+  figcaption p { margin: 4px 0 0; color: var(--ink-2); }
+  .tag { display: inline-flex; align-items: center; height: 24px; margin-right: 8px; padding: 0 10px; border-radius: 999px; background: var(--chip); color: var(--ink-2); font-size: 12px; font-weight: 500; letter-spacing: 0; vertical-align: 1px; }
+  h3 { margin: 32px 0 12px; font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
+  .sizes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; }
+  .sizes figure { flex: var(--ratio) 1 calc(var(--ratio) * 220px); min-width: min(100%, 200px); }
+  .sizes figure.banner { flex-basis: 100%; }
+  .sizes figure img, .sizes figure video { aspect-ratio: var(--ratio); }
+  details { margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+  summary { width: fit-content; cursor: pointer; font-weight: 500; }
+  pre, code { font: 12px/1.6 var(--mono); }
+  pre { margin: 8px 0 0; padding: 12px; border-radius: 8px; background: var(--chip); color: var(--ink-2); white-space: pre-wrap; word-break: break-word; }
+  .install pre { margin: 0; padding: 16px; background: var(--card); color: var(--ink); font-size: 13px; box-shadow: var(--shadow); border-radius: 16px; }
+  footer { padding-top: 80px; padding-bottom: 96px; color: var(--ink-2); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lensshot</h1>
+  <p class="lede">An agent skill that shoots real or faux UI at an angle through a simulated wide-aperture lens: one staged feature in focus, the rest falling into blur. Hi-res stills and frame-exact slow-motion clips.</p>
+  <div class="install">
+    <pre>/plugin marketplace add xu-chris/skills
+/plugin install lensshot@skills</pre>
+  </div>
+  <nav aria-label="Sections">
+    <a href="#dark">Stills, dark</a>
+    <a href="#light">Stills, light</a>
+    <a href="#real">Real websites</a>
+    <a href="#social">Sized for social</a>
+    <a href="#moves">Camera moves</a>
+    <a href="#stageshow">Stageshow scenes</a>
+    <a href="https://github.com/xu-chris/skills/tree/main/plugins/lensshot/skills/lensshot">Source on GitHub</a>
+  </nav>
+</header>
+<div class="hero-wrap">
+  <img class="hero" src="media/guard-rise.jpg" alt="A release-guard popover in focus on a dark release tool, tilted, the list behind it blurred" width="2400" height="1500">
+</div>
+<main>
+  <section id="dark">
+    <h2>Stills, dark</h2>
+    <p>A popover in focus with a broad shadow for depth, an oval focus area that reaches its trigger, and blur that grows away from it.</p>
+    <div class="grid">
+      <figure>
+        <a href="media/guard-rise.jpg"><img src="media/guard-rise.jpg" alt="A release-guard popover in focus on a dark release tool, tilted, the list behind it blurred" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">Tideway</span>Popover and its trigger</b>
+          <p>Look rise. The focus area stretches to the button the popover opened from.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/tideway/index.html --focus '[data-lens=guard]' --at 0.46,0.42</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="media/cadence-dark-event.jpg"><img src="media/cadence-dark-event.jpg" alt="An event card in focus over a dark week calendar with colored blocks" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">Cadence</span>Event card over the week</b>
+          <p>Look rise. Colored blocks carry the blur.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/cadence/index.html --dark --focus '[data-lens=event]' --look rise --oval 1.05 --zoom 1.9 --at 0.55,0.45</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="media/ledger-dark-row.jpg"><img src="media/ledger-dark-row.jpg" alt="A selected invoice row in focus in a dark invoicing table" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">Ledgerline</span>A row in the plane</b>
+          <p>Look fall. No popover: focus alone picks the row.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/ledgerline/index.html --dark --focus '[data-lens=row]' --look fall --zoom 1.8</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="media/cadence-dark-mini.jpg"><img src="media/cadence-dark-mini.jpg" alt="A close-up of a mini month calendar with today highlighted" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">Cadence</span>Macro on the mini month</b>
+          <p>Look fall, close. Captured at 5x so the sharp part stays sharp.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/cadence/index.html --dark --focus '[data-lens=mini]' --look fall --zoom 2.6 --dpr 5 --at 0.3,0.4</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="media/row-fall.jpg"><img src="media/row-fall.jpg" alt="A release row in focus in a dark list" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">Tideway</span>Selected release</b>
+          <p>Look fall.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/tideway/index.html --focus '[data-lens=row]' --look fall --zoom 1.7</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="media/code-low.jpg"><img src="media/code-low.jpg" alt="One highlighted line of code in focus at a grazing angle" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">Tideway</span>One line of code</b>
+          <p>Look low: a grazing angle and a thin band of focus.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/tideway/index.html --focus '.code .hit' --look low --zoom 2.2 --dpr 5 --at 0.66,0.4 --vignette 0.7</pre></details>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+  <section id="light">
+    <h2>Stills, light</h2>
+    <p>The same lens on light UI: the ground matched to the page color, a lighter vignette and a lighter shadow.</p>
+    <div class="grid">
+      <figure>
+        <a href="media/ledger-light-pay.jpg"><img src="media/ledger-light-pay.jpg" alt="A schedule-payout popover in focus on a light invoicing tool" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">Ledgerline</span>Schedule payout</b>
+          <p>Look rise.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/ledgerline/index.html --light --ground '#f6f5f1' --vignette 0.22 --shadow 0.35 --focus '[data-lens=pay]' --oval 0.9 --at 0.62,0.4 --zoom 1.9</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="media/cadence-light-event.jpg"><img src="media/cadence-light-event.jpg" alt="An event card in focus over a light week calendar" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">Cadence</span>Event card, light</b>
+          <p>Look fall.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/cadence/index.html --light --ground '#fbfbfd' --vignette 0.2 --shadow 0.35 --focus '[data-lens=event]' --look fall --oval 0.9 --zoom 1.9 --at 0.5,0.42</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="media/ledger-light-total.jpg"><img src="media/ledger-light-total.jpg" alt="An outstanding-total card in focus on a light dashboard" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">Ledgerline</span>One number</b>
+          <p>Look desk: gentle, most of the UI still legible.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/ledgerline/index.html --light --ground '#f6f5f1' --vignette 0.22 --focus '[data-lens=total]' --look desk --zoom 2.2 --dpr 4 --at 0.4,0.4</pre></details>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+  <section id="real">
+    <h2>Real websites</h2>
+    <p>Live public pages, shot by URL with the cookie banner hidden (not accepted). Captured on the day; the sites change, so the same command may frame something different later.</p>
+    <div class="grid">
+      <figure>
+        <a href="media/airbnb-search.jpg"><img src="media/airbnb-search.jpg" alt="The search bar of a travel site in focus, tilted, the page blurred behind" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">airbnb.com</span>Search bar</b>
+          <p>Look rise. Subject given as a box with --rect.</p>
+          <details><summary>Command</summary><pre>shoot.mjs https://www.airbnb.com --light --hide '[data-testid=&quot;main-cookies-banner-container&quot;], [role=dialog]' --ground '#ffffff' --vignette 0.2 --shadow 0.3 --rect 296,103,848,64,32 --zoom 1.7 --at 0.5,0.4</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="media/airbnb-places.jpg"><img src="media/airbnb-places.jpg" alt="Two destination names in focus in a list, the rest of the list blurred" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">airbnb.com</span>A destination in the list</b>
+          <p>Look fall. Subject found by its text.</p>
+          <details><summary>Command</summary><pre>shoot.mjs https://www.airbnb.com --light --hide … --ground '#f7f7f7' --vignette 0.2 --focus-text 'Koblenz' --look fall --zoom 2.4 --at 0.45,0.45</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="media/trello-inbox.jpg"><img src="media/trello-inbox.jpg" alt="A phone illustration showing an inbox of cards, the top cards in focus" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">trello.com</span>Inbox cards in the hero</b>
+          <p>Look rise, close, captured at 5x.</p>
+          <details><summary>Command</summary><pre>shoot.mjs https://www.trello.com --light --hide '#onetrust-consent-sdk' --ground '#f4f5f7' --vignette 0.2 --rect 938,407,190,142,6 --zoom 3.2 --dpr 5 --at 0.5,0.48</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="media/trello-signup.jpg"><img src="media/trello-signup.jpg" alt="An email field and sign-up button in focus under a blurred headline" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">trello.com</span>Sign-up row</b>
+          <p>Look desk.</p>
+          <details><summary>Command</summary><pre>shoot.mjs https://www.trello.com --light --hide '#onetrust-consent-sdk' --ground '#f4f5f7' --vignette 0.2 --rect 166,587,480,50,6 --look desk --zoom 2 --at 0.45,0.55</pre></details>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+  <section id="social">
+    <h2>Sized for social</h2>
+    <p>The same shots at each platform's own pixels with <code>--for</code>. Every size is re-framed for its shape, not cropped; vertical ones keep the subject clear of the app's interface. <code>references/sizes.md</code> lists all 26.</p>
+    <h3>Instagram</h3>
+    <div class="sizes">
+      <figure style="--ratio: 0.562">
+        <a href="media/social-ig-story.jpg"><img src="media/social-ig-story.jpg" alt="A release-guard popover in a tall 9:16 frame" width="1080" height="1920" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">ig-story</span>Story</b>
+          <p>1080 × 1920. Subject kept clear of the top and bottom bars.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/tideway/index.html --focus '[data-lens=guard]' --for ig-story</pre></details>
+        </figcaption>
+      </figure>
+      <figure style="--ratio: 0.562">
+        <video src="media/social-ig-reel.mp4" controls loop muted playsinline preload="metadata"></video>
+        <img src="media/social-ig-reel.gif" alt="The same clip as a looping image" loading="lazy" hidden>
+        <figcaption>
+          <b><span class="tag">ig-reel</span>Reel</b>
+          <p>1080 × 1920. A clip: rules tick on at half speed.</p>
+          <details><summary>Command</summary><pre>roll.mjs 'examples/tideway/index.html?play=1' --from-load --focus '[data-lens=guard]' --for ig-reel --seconds 5 --speed 0.5</pre></details>
+        </figcaption>
+      </figure>
+      <figure style="--ratio: 0.750">
+        <a href="media/social-ig-tall.jpg"><img src="media/social-ig-tall.jpg" alt="A payout popover on a dark invoicing tool in a 3:4 frame" width="1080" height="1440" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">ig-tall</span>Feed, 3:4</b>
+          <p>1080 × 1440. Matches the profile grid.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/ledgerline/index.html --dark --focus '[data-lens=pay]' --oval 1.05 --for ig-tall</pre></details>
+        </figcaption>
+      </figure>
+      <figure style="--ratio: 0.800">
+        <a href="media/social-ig-portrait.jpg"><img src="media/social-ig-portrait.jpg" alt="An event card on a light calendar in a 4:5 frame" width="1080" height="1350" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">ig-portrait</span>Feed, 4:5</b>
+          <p>1080 × 1350. The safe portrait for scheduled posts and ads.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/cadence/index.html --light --ground '#fbfbfd' --vignette 0.2 --shadow 0.35 --focus '[data-lens=event]' --look fall --oval 0.9 --for ig-portrait</pre></details>
+        </figcaption>
+      </figure>
+      <figure style="--ratio: 1.000">
+        <a href="media/social-ig-square.jpg"><img src="media/social-ig-square.jpg" alt="An outstanding-total card on a light dashboard in a square frame" width="1080" height="1080" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">ig-square</span>Feed, 1:1</b>
+          <p>1080 × 1080.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/ledgerline/index.html --light --ground '#f6f5f1' --vignette 0.22 --focus '[data-lens=total]' --look desk --for ig-square</pre></details>
+        </figcaption>
+      </figure>
+    </div>
+    <h3>LinkedIn</h3>
+    <div class="sizes">
+      <figure style="--ratio: 0.800">
+        <a href="media/social-li-portrait.jpg"><img src="media/social-li-portrait.jpg" alt="An event card on a dark calendar in a 4:5 frame" width="1080" height="1350" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">li-portrait</span>Feed, 4:5</b>
+          <p>1080 × 1350. The most feed height.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/cadence/index.html --dark --focus '[data-lens=event]' --oval 1.05 --for li-portrait</pre></details>
+        </figcaption>
+      </figure>
+      <figure style="--ratio: 1.914">
+        <a href="media/social-li-post.jpg"><img src="media/social-li-post.jpg" alt="An outstanding-total card on a light dashboard in a wide frame" width="1200" height="627" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">li-post</span>Landscape post and link preview</b>
+          <p>1200 × 627.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/ledgerline/index.html --light --ground '#f6f5f1' --vignette 0.22 --focus '[data-lens=total]' --look desk --for li-post</pre></details>
+        </figcaption>
+      </figure>
+      <figure style="--ratio: 4.000" class="banner">
+        <a href="media/social-li-banner.jpg"><img src="media/social-li-banner.jpg" alt="A release row in focus across a 4:1 banner" width="1584" height="396" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">li-banner</span>Personal cover</b>
+          <p>1584 × 396. A wide subject for a wide frame.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/tideway/index.html --focus '[data-lens=row]' --look fall --for li-banner</pre></details>
+        </figcaption>
+      </figure>
+    </div>
+    <h3>X</h3>
+    <div class="sizes">
+      <figure style="--ratio: 1.778">
+        <a href="media/social-x-post.jpg"><img src="media/social-x-post.jpg" alt="A mini month calendar in a 16:9 frame" width="1200" height="675" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">x-post</span>In-feed image, 16:9</b>
+          <p>1200 × 675.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/cadence/index.html --dark --focus '[data-lens=mini]' --look fall --dpr 5 --zoom 2.6 --at 0.3,0.4 --for x-post</pre></details>
+        </figcaption>
+      </figure>
+      <figure style="--ratio: 1.000">
+        <a href="media/social-x-square.jpg"><img src="media/social-x-square.jpg" alt="One line of code in focus in a square frame" width="1080" height="1080" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">x-square</span>In-feed image, 1:1</b>
+          <p>1080 × 1080.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/tideway/index.html --focus '.code .hit' --look low --dpr 5 --vignette 0.7 --zoom 2.8 --at 0.66,0.4 --for x-square</pre></details>
+        </figcaption>
+      </figure>
+      <figure style="--ratio: 3.000" class="banner">
+        <a href="media/social-x-header.jpg"><img src="media/social-x-header.jpg" alt="An invoice row in focus across a 3:1 header" width="1500" height="500" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">x-header</span>Profile header</b>
+          <p>1500 × 500.</p>
+          <details><summary>Command</summary><pre>shoot.mjs examples/ledgerline/index.html --dark --focus '[data-lens=row]' --look fall --for x-header</pre></details>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+  <section id="moves">
+    <h2>Camera moves</h2>
+    <p>A rack focus with the camera held, a push in, and travel keyed with different easing curves. The camera moves along the UI or holds still; it never turns around it.</p>
+    <div class="grid">
+      <figure>
+        <video src="media/ledger-dark-rack.mp4" controls loop muted playsinline preload="metadata"></video>
+        <img src="media/ledger-dark-rack.gif" alt="The same clip as a looping image" loading="lazy" hidden>
+        <figcaption>
+          <b><span class="tag">Rack focus</span>Total to the selected row</b>
+          <p>The frame holds still; only the sharp area moves, pausing on each end.</p>
+          <details><summary>Command</summary><pre>roll.mjs examples/ledgerline/index.html --dark --focus '[data-lens=total]' --rack-to '[data-lens=row]' --zoom 1.7 --dpr 3 --at 0.34,0.3 --speed 1</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <video src="media/cadence-light-push.mp4" controls loop muted playsinline preload="metadata"></video>
+        <img src="media/cadence-light-push.gif" alt="The same clip as a looping image" loading="lazy" hidden>
+        <figcaption>
+          <b><span class="tag">Push in</span>Onto the event card</b>
+          <p>Ease gentle: an even ramp up and down.</p>
+          <details><summary>Command</summary><pre>roll.mjs examples/cadence/index.html --light --ground '#fbfbfd' --focus '[data-lens=event]' --look fall --zoom 1.9 --drift zoom=0.5 --ease gentle --speed 1</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <video src="media/tideway-boom-reveal.mp4" controls loop muted playsinline preload="metadata"></video>
+        <img src="media/tideway-boom-reveal.gif" alt="The same clip as a looping image" loading="lazy" hidden>
+        <figcaption>
+          <b><span class="tag">Boom, ease reveal</span>Down the release list</b>
+          <p>Near-still ends with a sweep between.</p>
+          <details><summary>Command</summary><pre>roll.mjs examples/tideway/index.html --focus '[data-lens=row]' --travel 0,230 --look fall --zoom 2.4 --ease reveal --speed 1</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <video src="media/ledger-light-settle.mp4" controls loop muted playsinline preload="metadata"></video>
+        <img src="media/ledger-light-settle.gif" alt="The same clip as a looping image" loading="lazy" hidden>
+        <figcaption>
+          <b><span class="tag">Truck with push, ease settle</span>From a row to the total</b>
+          <p>Leaves with momentum and settles onto the last frame.</p>
+          <details><summary>Command</summary><pre>roll.mjs examples/ledgerline/index.html --light --ground '#f6f5f1' --focus '[data-lens=row]' --travel-to '[data-lens=total]' --look desk --zoom 2.3 --drift zoom=0.3 --ease settle --speed 1</pre></details>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+  <section id="stageshow">
+    <h2>Stageshow scenes</h2>
+    <p>Stageshow's own gold examples, filmed from its capture route at half speed or slower. Their stages are small, so the camera goes in close (zoom 3.5 to 7) and captures at high density.</p>
+    <div class="grid">
+      <figure>
+        <video src="media/stage-table-rack.mp4" controls loop muted playsinline preload="metadata"></video>
+        <img src="media/stage-table-rack.gif" alt="The same clip as a looping image" loading="lazy" hidden>
+        <figcaption>
+          <b><span class="tag">table-edit · rack focus</span>An edit, then the total it feeds</b>
+          <p>Focus sits on the cell while it is edited, then pulls to the total as it rolls.</p>
+          <details><summary>Command</summary><pre>roll.mjs 'http://stageshow.localhost:1355/?capture=table-edit' --plane .ss-stage --light --focus '[data-target=cell]' --rack-to '.te-row--foot .te-num' --zoom 2.6 --dpr 5 --at 0.5,0.36 --start-at open --seconds 8 --speed 0.5</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <video src="media/stage-payout-boom.mp4" controls loop muted playsinline preload="metadata"></video>
+        <img src="media/stage-payout-boom.gif" alt="The same clip as a looping image" loading="lazy" hidden>
+        <figcaption>
+          <b><span class="tag">payout-flow · boom</span>Balance down to the payouts</b>
+          <p>The scene arrives while the camera sinks along it.</p>
+          <details><summary>Command</summary><pre>roll.mjs 'http://stageshow.localhost:1355/?capture=payout-flow' --plane .ss-stage --light --focus-at 250,120 --travel 20,150 --look desk --zoom 4.2 --dpr 6 --start-at reveal --seconds 7 --speed 0.5</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <video src="media/stage-share-push.mp4" controls loop muted playsinline preload="metadata"></video>
+        <img src="media/stage-share-push.gif" alt="The same clip as a looping image" loading="lazy" hidden>
+        <figcaption>
+          <b><span class="tag">share · push in</span>A share popover opening</b>
+          <p>A slow push while an email is typed and the button arms.</p>
+          <details><summary>Command</summary><pre>roll.mjs 'http://stageshow.localhost:1355/?capture=share' --plane .ss-stage --light --focus-at 280,140 --zoom 3.6 --dpr 6 --drift zoom=0.7 --start-at open --seconds 8 --speed 0.5</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <video src="media/stage-chart-truck.mp4" controls loop muted playsinline preload="metadata"></video>
+        <img src="media/stage-chart-truck.gif" alt="The same clip as a looping image" loading="lazy" hidden>
+        <figcaption>
+          <b><span class="tag">chart-scrub · truck</span>Along a chart being scrubbed</b>
+          <p>Ease settle. The headline value leaves the frame early; a weaker framing.</p>
+          <details><summary>Command</summary><pre>roll.mjs 'http://stageshow.localhost:1355/?capture=chart-scrub' --plane .ss-stage --light --focus-at 190,200 --travel 200,30 --look desk --zoom 4.4 --dpr 6 --start-at hover --ease settle --seconds 7 --speed 0.5</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <video src="media/stage-reorder-static.mp4" controls loop muted playsinline preload="metadata"></video>
+        <img src="media/stage-reorder-static.gif" alt="The same clip as a looping image" loading="lazy" hidden>
+        <figcaption>
+          <b><span class="tag">reorder · static</span>A row lifted and dropped</b>
+          <p>Camera locked off; the UI does the moving, at 0.4x.</p>
+          <details><summary>Command</summary><pre>roll.mjs 'http://stageshow.localhost:1355/?capture=reorder' --plane .ss-stage --light --focus-at 215,170 --lock --look desk --zoom 3.8 --dpr 6 --start-at grab --speed 0.4</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="media/stage-dark-bento.jpg"><img src="media/stage-dark-bento.jpg" alt="A dark music tile with a track title in focus" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">dark-bento</span>One title on black</b>
+          <p>Look fall, zoom 7.</p>
+          <details><summary>Command</summary><pre>shoot.mjs 'http://stageshow.localhost:1355/?capture=dark-bento' --plane .ss-stage --focus-text 'Sunday Slow' --look fall --zoom 7 --dpr 8 --at 0.55,0.42</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="media/stage-many-of-one.jpg"><img src="media/stage-many-of-one.jpg" alt="One tile in focus in a grid of blank tiles" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">many-of-one</span>One tile of many</b>
+          <p>Look low.</p>
+          <details><summary>Command</summary><pre>shoot.mjs 'http://stageshow.localhost:1355/?capture=many-of-one' --plane .ss-stage --light --focus-text 'pricing-copy' --look low --zoom 4 --dpr 6</pre></details>
+        </figcaption>
+      </figure>
+      <figure>
+        <a href="media/stage-story.jpg"><img src="media/stage-story.jpg" alt="A plan card in focus over an invoice" loading="lazy"></a>
+        <figcaption>
+          <b><span class="tag">story</span>A plan card over its invoice</b>
+          <p>Look rise.</p>
+          <details><summary>Command</summary><pre>shoot.mjs 'http://stageshow.localhost:1355/?capture=story' --plane .ss-stage --light --focus-text 'Pro plan' --zoom 4.6 --dpr 7 --oval 1.2</pre></details>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>Every image and clip on this page was made by the command under it. Tideway, Ledgerline and Cadence are invented products built for these shots. The Airbnb and Trello shots are of their public home pages and are shown as examples only; this project is not affiliated with either. MIT licensed.</p>
+</footer>
+<script>
+  // Some file previews refuse video. Where one does, show the looping image beside the clip instead.
+  for (const video of document.querySelectorAll('video')) {
+    const fallBack = () => { video.hidden = true; video.nextElementSibling.hidden = false }
+    if (video.error) fallBack()
+    else video.addEventListener('error', fallBack, { once: true })
+  }
+</script>
+</body>
+</html>

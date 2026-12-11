@@ -1,0 +1,21 @@
+{
+  "name": "lensshot",
+  "version": "0.1.0",
+  "description": "Angled, shallow-focus product shots and slow-motion clips of real or faux UI, through a simulated wide-aperture lens.",
+  "author": {
+    "name": "Chris Xu"
+  },
+  "homepage": "https://xu-chris.github.io/skills/",
+  "repository": "https://github.com/xu-chris/skills",
+  "license": "MIT",
+  "skills": [
+    "./skills/lensshot/"
+  ],
+  "keywords": [
+    "screenshots",
+    "product-shots",
+    "depth-of-field",
+    "video",
+    "marketing"
+  ]
+}

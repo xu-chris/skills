@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Ledgerline: a faux invoicing tool, built to be shot</title>
+<!--
+  An original faux UI for Lensshot, in light and dark (prefers-color-scheme;
+  shoot with --light or --dark). Hooks:
+    [data-lens=pay]      the "Schedule payout" popover (lifted)
+    [data-lens=trigger]  the button it opened from (aria-expanded)
+    [data-lens=row]      the selected invoice row
+    [data-lens=chart]    the cash-flow bars
+    [data-lens=total]    the outstanding total
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f5f1; --panel: #fffefb; --raised: #efede6; --pop: #ffffff; --line: #e4e1d8; --line-strong: #d3cfc3;
+    --text: #1d1c19; --dim: #6d6a61; --faint: #a19d92; --accent: #1f6b4f; --accent-soft: #dcefe6; --warn: #b3541e; --warn-soft: #f7e6d8; --info: #2b5fb3; --info-soft: #dfe9f8; --bar: #cfe3d8;
+    --shadow: 0 1px 2px rgba(40,35,20,.06), 0 12px 32px rgba(40,35,20,.14);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e0f0e; --panel: #141614; --raised: #1b1e1c; --pop: #1f2220; --line: #232725; --line-strong: #303532;
+      --text: #ecefe9; --dim: #9aa39c; --faint: #636b65; --accent: #4fd39a; --accent-soft: #143326; --warn: #f0a368; --warn-soft: #3a2616; --info: #7fb0ff; --info-soft: #162843; --bar: #1f4634;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 16px 40px rgba(0,0,0,.55);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  body { display: grid; grid-template-columns: 212px 1fr 300px; overflow: hidden; }
+  aside { border-right: 1px solid var(--line); padding: 14px 10px; background: var(--panel); }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; padding: 4px 8px 16px; letter-spacing: -.01em; }
+  .brand i { width: 18px; height: 18px; border-radius: 5px; background: var(--accent); }
+  .nav { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; border-radius: 7px; color: var(--dim); }
+  .nav[aria-current] { background: var(--raised); color: var(--text); font-weight: 550; }
+  .nav b { font-weight: 500; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .cap { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: 18px 8px 6px; }
+  main { display: flex; flex-direction: column; min-width: 0; }
+  header { display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 17px; margin: 0; letter-spacing: -.02em; flex: 1; }
+  .btn { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--text); font: inherit; white-space: nowrap; }
+  .btn.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .btn.primary { color: #06140e; } }
+  .cards { display: grid; grid-template-columns: 1.1fr 1fr 1.6fr; gap: 12px; padding: 16px 22px 6px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card small { color: var(--dim); display: block; }
+  .big { font-size: 26px; font-weight: 650; letter-spacing: -.03em; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .delta { color: var(--accent); font-weight: 550; font-size: 12px; }
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 58px; margin-top: 8px; }
+  .bars i { flex: 1; border-radius: 4px 4px 2px 2px; background: var(--bar); }
+  .bars i.on { background: var(--accent); }
+  table { width: 100%; border-collapse: collapse; }
+  .tablewrap { padding: 8px 22px; flex: 1; position: relative; }
+  th { text-align: left; font-weight: 500; color: var(--faint); font-size: 12px; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 15px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.id { color: var(--dim); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  tr.sel td { background: var(--raised); }
+  tr.sel td:first-child { border-radius: 8px 0 0 8px; } tr.sel td:last-child { border-radius: 0 8px 8px 0; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 550; }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .paid { color: var(--accent); background: var(--accent-soft); } .due { color: var(--warn); background: var(--warn-soft); } .sent { color: var(--info); background: var(--info-soft); }
+  .av { display: inline-block; width: 20px; height: 20px; border-radius: 6px; vertical-align: -5px; margin-right: 8px; }
+  .pop { position: absolute; top: 40px; right: 0; width: 304px; background: var(--pop); border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: var(--shadow); padding: 14px; z-index: 5; text-align: left; font-weight: 400; color: var(--text); white-space: normal; }
+  .pop h2 { font-size: 14px; margin: 0 0 2px; letter-spacing: -.01em; }
+  .pop p { margin: 0 0 12px; color: var(--dim); }
+  .opt { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--line); margin-bottom: 6px; }
+  .opt.on { border-color: var(--accent); background: var(--accent-soft); }
+  .radio { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--line-strong); flex: none; }
+  .opt.on .radio { border: 4.5px solid var(--accent); }
+  .opt span { flex: 1; } .opt em { font-style: normal; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .sum { display: flex; justify-content: space-between; padding: 10px 2px 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pop .btn { width: 100%; justify-content: center; height: 34px; }
+  .detail { border-left: 1px solid var(--line); background: var(--panel); padding: 18px; }
+  .detail h3 { margin: 0 0 4px; font-size: 14px; } .detail p { color: var(--dim); margin: 0 0 14px; }
+  .kv { display: grid; grid-template-columns: 88px 1fr; gap: 8px 10px; color: var(--dim); } .kv b { color: var(--text); font-weight: 500; }
+  .step { display: flex; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); } .step i { width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--accent); flex: none; } .step.todo i { background: var(--line-strong); }
+  .step small { display: block; color: var(--faint); }
+</style>
+<aside>
+  <div class="brand"><i></i>Ledgerline</div>
+  <div class="nav">Overview</div><div class="nav" aria-current="page">Invoices <b>42</b></div><div class="nav">Payouts <b>3</b></div><div class="nav">Customers</div><div class="nav">Subscriptions</div><div class="nav">Tax</div>
+  <div class="cap">Accounts</div>
+  <div class="nav">Operating <b>€84k</b></div><div class="nav">Reserve <b>€31k</b></div><div class="nav">Payroll <b>€12k</b></div>
+  <div class="cap">Reports</div>
+  <div class="nav">Cash flow</div><div class="nav">Aging</div><div class="nav">Revenue by plan</div>
+</aside>
+<main>
+  <header>
+    <h1>Invoices</h1>
+    <button class="btn">Export</button><button class="btn">Filter</button>
+    <button class="btn primary" data-lens="trigger" aria-expanded="true" aria-controls="pay">Schedule payout
+      <div class="pop" id="pay" role="dialog" data-lens="pay">
+        <h2>Schedule payout</h2><p>From Operating to Northbank ··41</p>
+        <div class="opt"><i class="radio"></i><span>Today</span><em>fee €4.00</em></div>
+        <div class="opt on"><i class="radio"></i><span>Friday, with the weekly batch</span><em>free</em></div>
+        <div class="opt"><i class="radio"></i><span>End of month</span><em>free</em></div>
+        <div class="sum"><span>12 invoices</span><span>€18,420.00</span></div>
+        <div class="btn primary">Schedule for Friday</div>
+      </div>
+    </button>
+  </header>
+  <div class="cards">
+    <div class="card" data-lens="total"><small>Outstanding</small><div class="big">€46,310.80</div><span class="delta">▲ 8.2% vs last month</span></div>
+    <div class="card"><small>Paid this month</small><div class="big">€128,904</div><span class="delta">31 invoices</span></div>
+    <div class="card" data-lens="chart"><small>Cash flow, last 12 weeks</small><div class="bars" id="bars"></div></div>
+  </div>
+  <div class="tablewrap"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Status</th><th>Due</th><th class="num">Amount</th></tr></thead><tbody id="rows"></tbody></table></div>
+</main>
+<section class="detail">
+  <h3>INV-2291 · Halden Freight</h3><p>Sent 3 June · Net 14</p>
+  <div class="kv"><span>Amount</span><b>€6,480.00</b><span>Contact</span><b>Marit Solvang</b><span>Terms</span><b>Net 14, 1.5% late</b><span>PO</span><b>HF-77120</b></div>
+  <div class="cap" style="padding-left:0">Timeline</div>
+  <div class="step"><i></i><div>Invoice sent<small>3 June, 09:12</small></div></div>
+  <div class="step"><i></i><div>Viewed by customer<small>3 June, 14:40</small></div></div>
+  <div class="step"><i></i><div>Reminder sent<small>15 June, 08:00</small></div></div>
+  <div class="step todo"><i></i><div>Payment due<small>17 June</small></div></div>
+  <div class="step todo"><i></i><div>Payout to Northbank<small>with Friday's batch</small></div></div>
+</section>
+<script>
+  const data = [
+    ['2294','Brightwater Labs','sent','24 Jun','2,150.00','#7aa7e0'],['2293','Osei & Partners','paid','12 Jun','12,900.00','#e0a17a'],['2292','Kestrel Studio','paid','11 Jun','840.00','#9bd0a8'],
+    ['2291','Halden Freight','due','17 Jun','6,480.00','#d48fb5'],['2290','Mossgiel Dairy','paid','9 Jun','3,310.50','#c9c27a'],['2289','Tanaka Robotics','sent','22 Jun','18,400.00','#8fb7d4'],
+    ['2288','Ferrum Tooling','due','14 Jun','1,975.30','#b59ad8'],['2287','Lindqvist Arkitektur','paid','6 Jun','9,260.00','#7ad0c4'],['2286','Pemberton Books','paid','5 Jun','412.00','#e0c07a'],
+    ['2285','Aurelio Coffee','sent','20 Jun','2,040.00','#d49a8f'],['2284','Nwosu Logistics','paid','3 Jun','7,715.00','#8fd49a'],['2283','Varga Optics','due','10 Jun','5,120.00','#a8b0e0'],['2282','Quillfeather','paid','1 Jun','660.00','#d4b08f'],
+  ]
+  const label = { paid: 'Paid', due: 'Overdue', sent: 'Sent' }
+  rows.innerHTML = data.map(([id, who, st, due, amt, c], i) => `<tr class="${i === 3 ? 'sel' : ''}" ${i === 3 ? 'data-lens="row"' : ''}><td class="id">INV-${id}</td><td><i class="av" style="background:${c}"></i>${who}</td><td><span class="pill ${st}">${label[st]}</span></td><td>${due}</td><td class="num">€${amt}</td></tr>`).join('')
+  bars.innerHTML = [38, 52, 44, 61, 48, 70, 66, 58, 82, 74, 90, 100].map((h, i) => `<i class="${i > 8 ? 'on' : ''}" style="height:${h}%"></i>`).join('')
+</script>
+</html>

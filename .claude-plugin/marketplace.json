@@ -1,5 +1,5 @@
 {
-  "name": "ai-setup",
+  "name": "skills",
   "metadata": {
     "description": "Claude Code plugins by Chris Xu — methodology and tooling integrations for structured software development"
   },
@@ -14,8 +14,8 @@
       "author": {
         "name": "Chris Xu"
       },
-      "homepage": "https://github.com/xu-chris/ai-setup",
-      "repository": "https://github.com/xu-chris/ai-setup",
+      "homepage": "https://github.com/xu-chris/skills",
+      "repository": "https://github.com/xu-chris/skills",
       "license": "MIT",
       "keywords": [
         "shape-up",
@@ -36,8 +36,8 @@
       "author": {
         "name": "Chris Xu"
       },
-      "homepage": "https://github.com/xu-chris/ai-setup",
-      "repository": "https://github.com/xu-chris/ai-setup",
+      "homepage": "https://github.com/xu-chris/skills",
+      "repository": "https://github.com/xu-chris/skills",
       "license": "MIT",
       "keywords": [
         "interface-design",
@@ -55,8 +55,8 @@
       "author": {
         "name": "Chris Xu"
       },
-      "homepage": "https://github.com/xu-chris/ai-setup",
-      "repository": "https://github.com/xu-chris/ai-setup",
+      "homepage": "https://github.com/xu-chris/skills",
+      "repository": "https://github.com/xu-chris/skills",
       "license": "MIT",
       "keywords": ["frontend", "html", "css", "accessibility", "components"],
       "category": "productivity"
@@ -68,8 +68,8 @@
       "author": {
         "name": "Chris Xu"
       },
-      "homepage": "https://github.com/xu-chris/ai-setup",
-      "repository": "https://github.com/xu-chris/ai-setup",
+      "homepage": "https://github.com/xu-chris/skills",
+      "repository": "https://github.com/xu-chris/skills",
       "license": "MIT",
       "keywords": ["agent-skills", "install-docs", "ai-setup", "plugins"],
       "category": "productivity"
@@ -81,8 +81,8 @@
       "author": {
         "name": "Chris Xu"
       },
-      "homepage": "https://github.com/xu-chris/ai-setup",
-      "repository": "https://github.com/xu-chris/ai-setup",
+      "homepage": "https://github.com/xu-chris/skills",
+      "repository": "https://github.com/xu-chris/skills",
       "license": "MIT",
       "keywords": ["security", "github-actions", "ci", "hardening"],
       "category": "security"
@@ -94,8 +94,8 @@
       "author": {
         "name": "Chris Xu"
       },
-      "homepage": "https://github.com/xu-chris/ai-setup",
-      "repository": "https://github.com/xu-chris/ai-setup",
+      "homepage": "https://github.com/xu-chris/skills",
+      "repository": "https://github.com/xu-chris/skills",
       "license": "MIT",
       "keywords": ["elixir", "phoenix", "ash", "beam", "security"],
       "category": "development"
@@ -107,8 +107,8 @@
       "author": {
         "name": "Chris Xu"
       },
-      "homepage": "https://github.com/xu-chris/ai-setup",
-      "repository": "https://github.com/xu-chris/ai-setup",
+      "homepage": "https://github.com/xu-chris/skills",
+      "repository": "https://github.com/xu-chris/skills",
       "license": "MIT",
       "keywords": ["tools", "firecrawl", "web-search", "scraping", "research"],
       "category": "productivity"
@@ -120,11 +120,37 @@
       "author": {
         "name": "Chris Xu"
       },
-      "homepage": "https://github.com/xu-chris/ai-setup",
-      "repository": "https://github.com/xu-chris/ai-setup",
+      "homepage": "https://github.com/xu-chris/skills",
+      "repository": "https://github.com/xu-chris/skills",
       "license": "MIT",
       "keywords": ["delivery", "basecamp", "cards", "implementation", "pull-requests"],
       "category": "development"
+    },
+    {
+      "name": "marketing",
+      "source": "./plugins/marketing",
+      "description": "Marketing imagery skills for faux product UI as stills and animated demos.",
+      "author": {
+        "name": "Chris Xu"
+      },
+      "homepage": "https://github.com/xu-chris/skills",
+      "repository": "https://github.com/xu-chris/skills",
+      "license": "MIT",
+      "keywords": ["marketing", "faux-ui", "illustration", "animation", "video"],
+      "category": "design"
+    },
+    {
+      "name": "lensshot",
+      "source": "./plugins/lensshot",
+      "description": "Angled, shallow-focus product shots and slow-motion clips of real or faux UI, through a simulated wide-aperture lens.",
+      "author": {
+        "name": "Chris Xu"
+      },
+      "homepage": "https://xu-chris.github.io/skills/",
+      "repository": "https://github.com/xu-chris/skills",
+      "license": "MIT",
+      "keywords": ["screenshots", "product-shots", "depth-of-field", "video", "marketing"],
+      "category": "design"
     }
   ]
 }

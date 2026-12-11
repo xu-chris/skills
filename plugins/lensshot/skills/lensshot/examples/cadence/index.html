@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Cadence: a faux team calendar, built to be shot</title>
+<!--
+  An original faux UI for Lensshot, in light and dark (prefers-color-scheme;
+  shoot with --light or --dark). Hooks:
+    [data-lens=event]   the event detail card (lifted)
+    [data-lens=slot]    the calendar block it belongs to (aria-expanded)
+    [data-lens=now]     the current-time line
+    [data-lens=mini]    the mini month
+    [data-lens=people]  the attendee list in the card
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #fbfbfd; --panel: #ffffff; --raised: #f1f2f6; --pop: #ffffff; --line: #e7e8ee; --line-strong: #d5d7e0; --text: #16171c; --dim: #666a78; --faint: #a0a4b2;
+    --a: #5b5bd6; --a-bg: #e9e9fb; --b: #0d8f6f; --b-bg: #daf3ea; --c: #c2410c; --c-bg: #fde8da; --d: #b4237a; --d-bg: #fbe1ef; --e: #1d6fd1; --e-bg: #deecfc; --now: #e5484d;
+    --shadow: 0 1px 2px rgba(20,20,50,.06), 0 14px 36px rgba(20,20,50,.16);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c0c10; --panel: #121218; --raised: #1a1a22; --pop: #1d1d26; --line: #20212b; --line-strong: #2d2e3a; --text: #edeef3; --dim: #9698a6; --faint: #5d6070;
+      --a: #a3a3ff; --a-bg: #23234a; --b: #4fd6ad; --b-bg: #10362c; --c: #ff9a62; --c-bg: #40210f; --d: #ff8cc6; --d-bg: #401530; --e: #78b4ff; --e-bg: #122a48; --now: #ff6369;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 18px 44px rgba(0,0,0,.6);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  body { display: grid; grid-template-columns: 236px 1fr; overflow: hidden; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); padding: 16px 14px; }
+  .brand { font-weight: 680; letter-spacing: -.02em; font-size: 15px; display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
+  .brand i { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(var(--a), var(--d), var(--c), var(--b), var(--a)); }
+  .mini { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-variant-numeric: tabular-nums; }
+  .mini b { font-weight: 500; color: var(--faint); font-size: 11px; padding: 4px 0; } .mini span { padding: 5px 0; border-radius: 7px; color: var(--dim); }
+  .mini .wk { background: var(--raised); color: var(--text); border-radius: 0; } .mini .today { background: var(--a); color: var(--panel); font-weight: 650; border-radius: 7px; }
+  .cap { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 20px 0 8px; }
+  .cal { display: flex; align-items: center; gap: 9px; padding: 5px 0; color: var(--dim); } .cal i { width: 10px; height: 10px; border-radius: 3px; }
+  .month { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 8px; }
+  main { display: flex; flex-direction: column; min-width: 0; }
+  header { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 17px; margin: 0; flex: 1; letter-spacing: -.02em; } h1 span { color: var(--faint); font-weight: 450; }
+  .seg { display: flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; } .seg span { padding: 5px 12px; color: var(--dim); } .seg .on { background: var(--raised); color: var(--text); font-weight: 550; }
+  .btn { height: 30px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 8px; background: var(--a); color: var(--panel); font-weight: 600; }
+  .grid { flex: 1; display: grid; grid-template-columns: 52px repeat(5, 1fr); grid-template-rows: 44px repeat(10, 1fr); position: relative; }
+  .day { border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); padding: 8px 10px; color: var(--dim); } .day b { color: var(--text); font-size: 15px; margin-left: 4px; } .day.today b { color: var(--a); }
+  .hr { grid-column: 1; color: var(--faint); font-size: 11px; text-align: right; padding: 0 8px; transform: translateY(-7px); font-variant-numeric: tabular-nums; }
+  .cell { border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .ev { margin: 2px 6px 2px 3px; border-radius: 8px; padding: 6px 9px; font-weight: 550; border-left: 3px solid; overflow: hidden; z-index: 1; position: relative; }
+  .ev small { display: block; font-weight: 450; opacity: .8; }
+  .a { color: var(--a); background: var(--a-bg); } .b { color: var(--b); background: var(--b-bg); } .c { color: var(--c); background: var(--c-bg); } .d { color: var(--d); background: var(--d-bg); } .e { color: var(--e); background: var(--e-bg); }
+  .ev.open { outline: 2px solid var(--a); outline-offset: 1px; }
+  .now { grid-column: 2 / -1; grid-row: 6; height: 0; border-top: 2px solid var(--now); align-self: start; margin-top: 22px; z-index: 2; position: relative; }
+  .now::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--now); }
+  .card { position: absolute; left: calc(52px + (100% - 52px) * .6 + 10px); top: 196px; width: 318px; background: var(--pop); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: var(--shadow); padding: 16px; z-index: 6; }
+  .card h2 { margin: 0; font-size: 16px; letter-spacing: -.02em; } .card .when { color: var(--dim); margin: 3px 0 12px; }
+  .tag { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+  .who { display: flex; align-items: center; gap: 10px; padding: 6px 0; } .who i { width: 24px; height: 24px; border-radius: 50%; flex: none; } .who span { flex: 1; } .who em { font-style: normal; font-size: 12px; font-weight: 600; }
+  .yes { color: var(--b); } .maybe { color: var(--c); } .none { color: var(--faint); }
+  .acts { display: flex; gap: 8px; margin-top: 12px; } .acts div { flex: 1; text-align: center; padding: 7px 0; border-radius: 9px; border: 1px solid var(--line-strong); font-weight: 550; } .acts .go { background: var(--a); border-color: transparent; color: var(--panel); }
+  .room { display: flex; gap: 8px; align-items: center; color: var(--dim); padding: 8px 0 10px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+</style>
+<aside>
+  <div class="brand"><i></i>Cadence</div>
+  <div class="month"><span>June 2026</span><span style="color:var(--faint)">‹ ›</span></div>
+  <div class="mini" id="mini" data-lens="mini"></div>
+  <div class="cap">Calendars</div>
+  <div class="cal"><i style="background:var(--a)"></i>Product</div><div class="cal"><i style="background:var(--b)"></i>Research</div><div class="cal"><i style="background:var(--c)"></i>Launches</div><div class="cal"><i style="background:var(--d)"></i>Hiring</div><div class="cal"><i style="background:var(--e)"></i>Personal</div>
+  <div class="cap">Up next</div>
+  <div class="cal"><i style="background:var(--c)"></i>Launch review · 14:00</div><div class="cal"><i style="background:var(--b)"></i>Interview synthesis · 15:30</div><div class="cal"><i style="background:var(--d)"></i>Design lead loop · Thu</div>
+</aside>
+<main>
+  <header><h1>15 – 19 June <span>Week 25</span></h1><div class="seg"><span>Day</span><span class="on">Week</span><span>Month</span></div><div class="btn">New event</div></header>
+  <div class="grid" id="grid">
+    <div class="now" data-lens="now"></div>
+    <div class="card" id="event" role="dialog" data-lens="event">
+      <span class="tag c">Launches</span>
+      <h2>Launch review: offline mode</h2><div class="when">Wednesday 17 June · 14:00 – 15:00</div>
+      <div class="room">◍ Studio B, 3rd floor · video link attached</div>
+      <div data-lens="people">
+        <div class="who"><i style="background:#e0a17a"></i><span>Ines Okafor</span><em class="yes">Going</em></div>
+        <div class="who"><i style="background:#7aa7e0"></i><span>Tomás Reyes</span><em class="yes">Going</em></div>
+        <div class="who"><i style="background:#9bd0a8"></i><span>Mara Lindqvist</span><em class="maybe">Maybe</em></div>
+        <div class="who"><i style="background:#d48fb5"></i><span>Dev Anand</span><em class="none">No reply</em></div>
+      </div>
+      <div class="acts"><div class="go">Join</div><div>Reschedule</div></div>
+    </div>
+  </div>
+</main>
+<script>
+  const days = ['Mon 15', 'Tue 16', 'Wed 17', 'Thu 18', 'Fri 19']
+  let h = '<div></div>' + days.map((d, i) => `<div class="day ${i === 2 ? 'today' : ''}">${d.split(' ')[0]}<b>${d.split(' ')[1]}</b></div>`).join('')
+  for (let r = 0; r < 10; r++) { h += `<div class="hr" style="grid-row:${r + 2}">${String(9 + r).padStart(2, '0')}:00</div>`; for (let c = 0; c < 5; c++) h += `<div class="cell" style="grid-column:${c + 2};grid-row:${r + 2}"></div>` }
+  const ev = [[0,0,2,'a','Sprint planning','09:00'],[0,3,1,'e','Dentist','12:00'],[0,5,2,'b','Diary study readout','14:00'],[1,1,1,'a','Design crit','10:00'],[1,2,2,'d','Portfolio review','11:00'],[1,6,1,'b','Recruit participants','15:00'],
+    [2,0,1,'a','Standup','09:00'],[2,1,2,'b','Interview: fleet ops','10:00'],[2,5,1,'c','Launch review: offline mode','14:00','open'],[2,7,2,'a','Roadmap sync','16:00'],[3,0,2,'d','Design lead loop','09:00'],[3,3,1,'c','Press briefing prep','12:00'],[3,5,3,'a','Deep work','14:00'],
+    [4,1,1,'b','Synthesis wall','10:00'],[4,2,1,'c','Changelog sign-off','11:00'],[4,4,2,'e','Team lunch','13:00'],[4,7,1,'a','Demo day','16:00']]
+  h += ev.map(([d, r, n, k, t, at, open]) => `<div class="ev ${k} ${open || ''}" ${open ? 'data-lens="slot" aria-expanded="true" aria-controls="event"' : ''} style="grid-column:${d + 2};grid-row:${r + 2}/span ${n}">${t}<small>${at}</small></div>`).join('')
+  grid.insertAdjacentHTML('afterbegin', h)
+  mini.innerHTML = 'MTWTFSS'.split('').map((d) => `<b>${d}</b>`).join('') + Array.from({ length: 35 }, (_, i) => { const n = i + 1; return `<span class="${n >= 15 && n <= 21 ? 'wk' : ''} ${n === 17 ? 'today' : ''}">${n > 30 ? n - 30 : n}</span>` }).join('')
+</script>
+</html>

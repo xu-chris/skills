@@ -6,7 +6,7 @@ Skills and commands for AI coding assistants following the Agent Skills structur
 
 This repo serves three development surfaces:
 
-- **Plugins**: `plugins/{shape-up,interface-design,frontend,ai,security,elixir,tools,delivery}/` are self-contained install units.
+- **Plugins**: `plugins/{shape-up,interface-design,frontend,ai,security,elixir,tools,delivery,marketing,lensshot}/` are self-contained install units.
 - **Standalone skills**: `skills/` is a unified symlink view for browsing and skill installers that dereference symlinks.
 - **Commands**: `commands/` is a unified symlink view for user-invoked Claude Code commands.
 
@@ -25,6 +25,8 @@ This is load-bearing. Plugin extraction only includes the selected plugin direct
 - `elixir`: project setup for Elixir/Phoenix/Ash/BEAM architecture, Ash code, BEAM security, cleanup, and dependency updates.
 - `tools`: user-level setup for Firecrawl web search, scraping, research, and content extraction.
 - `delivery`: project setup for taking Basecamp cards through implementation, verification, expert code review, PR handoff, and card updates.
+- `marketing`: user-level setup for product imagery: faux product UI as stills and animated demos.
+- `lensshot`: user-level setup for angled, shallow-focus product shots and slow-motion clips of real or faux UI.
 
 ## Adding A Skill
 

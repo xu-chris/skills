@@ -1,0 +1,21 @@
+{
+  "name": "marketing",
+  "version": "0.1.0",
+  "description": "Marketing imagery skills — faux product UI as stills and animated demos.",
+  "author": {
+    "name": "Chris Xu"
+  },
+  "homepage": "https://github.com/xu-chris/skills",
+  "repository": "https://github.com/xu-chris/skills",
+  "license": "MIT",
+  "skills": [
+    "./skills/stageshow/"
+  ],
+  "keywords": [
+    "marketing",
+    "faux-ui",
+    "illustration",
+    "animation",
+    "video"
+  ]
+}

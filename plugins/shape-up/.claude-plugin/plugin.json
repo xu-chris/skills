@@ -5,8 +5,8 @@
   "author": {
     "name": "Chris Xu"
   },
-  "homepage": "https://github.com/xu-chris/ai-setup",
-  "repository": "https://github.com/xu-chris/ai-setup",
+  "homepage": "https://github.com/xu-chris/skills",
+  "repository": "https://github.com/xu-chris/skills",
   "license": "MIT",
   "skills": [
     "./skills/frame/",

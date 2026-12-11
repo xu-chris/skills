@@ -9,21 +9,23 @@ This repository follows the same structural idea as Basecamp's `house-skills`: r
 Install from the marketplace, then choose the plugin you need:
 
 ```bash
-/plugin marketplace add xu-chris/ai-setup
-/plugin install shape-up@ai-setup
-/plugin install interface-design@ai-setup
-/plugin install frontend@ai-setup
-/plugin install ai@ai-setup
-/plugin install security@ai-setup
-/plugin install elixir@ai-setup
-/plugin install tools@ai-setup
-/plugin install delivery@ai-setup
+/plugin marketplace add xu-chris/skills
+/plugin install shape-up@skills
+/plugin install interface-design@skills
+/plugin install frontend@skills
+/plugin install ai@skills
+/plugin install security@skills
+/plugin install elixir@skills
+/plugin install tools@skills
+/plugin install delivery@skills
+/plugin install marketing@skills
+/plugin install lensshot@skills
 ```
 
 Other agents can install the standalone skills view:
 
 ```bash
-npx skills add xu-chris/ai-setup
+npx skills add xu-chris/skills
 ```
 
 Use `shape-up` for dedicated project setup. Use `elixir` for Elixir/Phoenix/Ash/BEAM projects. Use `delivery` when Basecamp cards are the work queue. Use `interface-design`, `frontend`, `ai`, `security`, and `tools` as user-level setups when you want those capabilities available across projects.
@@ -40,6 +42,8 @@ Use `shape-up` for dedicated project setup. Use `elixir` for Elixir/Phoenix/Ash/
 | `elixir` | Elixir/Phoenix/Ash/BEAM setup | Architecture, Ash code, BEAM security, cleanup, dependency updates |
 | `tools` | Tool operation setup | Firecrawl web search, scraping, research, content extraction |
 | `delivery` | Card delivery setup | Basecamp card implementation, expert code review, worktree isolation, verified commits, PR handoff |
+| `marketing` | Product imagery setup | Faux product UI as stills and animated demos |
+| `lensshot` | Product photography setup | Angled, shallow-focus product shots and slow-motion clips of real or faux UI |
 
 ## Skills By Plugin
 
@@ -105,6 +109,20 @@ Use `shape-up` for dedicated project setup. Use `elixir` for Elixir/Phoenix/Ash/
 | [programming-a-card](skills/programming-a-card) | Take a Basecamp card from ready to implemented with evidence, review, PR, and card updates |
 | [code-review-expert](skills/code-review-expert) | Review diffs with senior-engineer rigor for bugs, architecture, security, tests, and removal candidates |
 
+### marketing
+
+| Skill | Description |
+| --- | --- |
+| [stageshow](skills/stageshow) | Build faux product UI that looks like a real product, as a still illustration or an animated demo with a cursor |
+
+### lensshot
+
+[Results page](https://xu-chris.github.io/skills/)
+
+| Skill | Description |
+| --- | --- |
+| [lensshot](skills/lensshot) | Shoot angled product shots of a UI through a simulated wide-aperture lens, as hi-res stills or slow-motion clips |
+
 ## Commands
 
 Top-level `commands/` mirrors plugin commands with symlinks for browsing.
@@ -146,6 +164,12 @@ plugins/
     .claude-plugin/plugin.json
     skills/
   delivery/
+    .claude-plugin/plugin.json
+    skills/
+  marketing/
+    .claude-plugin/plugin.json
+    skills/
+  lensshot/
     .claude-plugin/plugin.json
     skills/
 skills/      # symlinks to plugins/{plugin}/skills/{skill}
