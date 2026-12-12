@@ -216,6 +216,7 @@ void main() {
 // Runs in the lens page. Self-contained: it is stringified and injected.
 function runtime(FRAGMENT, MAX_LAYERS) {
   let canvas, gl, program, tex
+  let sum = null, summed = false   // motion blur: the average of a frame's samples
   const loc = {}
   let texSize = [1, 1]
   const texs = [null, null]
@@ -326,10 +327,19 @@ function runtime(FRAGMENT, MAX_LAYERS) {
       gl.uniform1f(U('uSpread'), lens.spread)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.finish()
+      // Motion blur: an open shutter sees every instant of its exposure. Sample k of a frame is averaged
+      // into the ones before it, and the frame is read from that sum
+      summed = u.sample !== undefined
+      if (summed) {
+        if (!sum) { sum = document.createElement('canvas'); sum.width = canvas.width; sum.height = canvas.height }
+        const g = sum.getContext('2d')
+        g.globalAlpha = 1 / (u.sample + 1)
+        g.drawImage(canvas, 0, 0)
+      }
     },
 
     async read(type = 'image/png', quality) {
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, quality))
+      const blob = await new Promise((resolve) => (summed ? sum : canvas).toBlob(resolve, type, quality))
       const data = await new Promise((resolve) => {
         const reader = new FileReader()
         reader.onload = () => resolve(reader.result)

@@ -83,7 +83,7 @@ Left out on purpose:
 - **Pan, tilt, roll, arc.** They turn the camera. Around a flat surface that reads as a 3D demo, not a camera, and a roll reads as unease. The angle is chosen once, with the look.
 - **Zoom as a lens zoom, and the dolly zoom.** With one flat subject a lens zoom and a push look the same, so there is one control. A dolly zoom needs a background that changes against a held subject; `--distance` changes only how the surface converges, and the effect is disorienting by design.
 - **Handheld.** Shake at macro scale throws a thin plane of focus off the subject. The held clock is the tripod and the remote release: every frame is exact, and nothing here adds jitter.
-- **Motion blur from a long shutter.** Each frame is an instant.
+- **Motion blur by default.** Each frame is an instant unless `--shutter` opens it (below).
 
 One move per clip. If the UI animates, prefer static or a slow truck; if nothing on the page moves, the camera should.
 
@@ -143,6 +143,10 @@ node scripts/roll.mjs 'http://stageshow.localhost:1355/?capture=dark-hero' \
 - The stage loops. Roll one pass, from the beat that starts the story to the hold after the payoff, and stop before the reset.
 - The stage's drawn cursor is part of the capture and is filmed with it. In a close-up it can cross the subject; choose a window of the script where it has done its work, or a stage without one.
 - Prove the stage first with Stageshow's own gate. Lensshot magnifies and slows whatever is there.
+
+## Motion blur
+
+`--shutter N` is the shutter angle in degrees: `0` (the default) makes every frame an instant, `180` holds the shutter open for half of each frame's time, as a film camera does. Each frame is then the average of `--shutter-samples` instants (default 8) across the exposure, of the camera's move and of the scene's own motion, so the clip takes about that many times longer to render. Leave it off for the slow moves this skill is for, where it changes nothing you can see; turn it on for a fast move (`--ease reveal`, a long `--travel` in a short clip), where sharp frames strobe. With `--clock real` only the camera's move is blurred. The lens lab previews it with its Motion blur checkbox and writes `--shutter 180` into the line.
 
 ## A move between two keyframes
 

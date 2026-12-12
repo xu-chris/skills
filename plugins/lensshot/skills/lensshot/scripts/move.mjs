@@ -13,7 +13,7 @@ import { clockSource } from './clock.mjs'
 import { camera, judge, project } from './optics.mjs'
 import { openPage } from './source.mjs'
 
-export const CLIP_VALUES = ['seconds', 'fps', 'speed', 'start-at', 'delay', 'skip', 'drift', 'travel', 'travel-to', 'rack-to', 'rack-at', 'rack-over', 'ease', 'clock', 'slow', 'fade-in', 'fade-out', 'end-focus-at', 'end-at', 'end-zoom', 'end-distance', 'end-f-stop', 'end-tilt', 'end-pan', 'end-spin', 'end-key', 'end-vignette', 'end-layer']
+export const CLIP_VALUES = ['seconds', 'fps', 'speed', 'start-at', 'delay', 'skip', 'drift', 'travel', 'travel-to', 'rack-to', 'rack-at', 'rack-over', 'ease', 'clock', 'slow', 'fade-in', 'fade-out', 'end-focus-at', 'end-at', 'end-zoom', 'end-distance', 'end-f-stop', 'end-tilt', 'end-pan', 'end-spin', 'end-key', 'end-vignette', 'end-layer', 'shutter', 'shutter-samples']
 export const CLIP_FLAGS = ['lock', 'from-load', 'no-scout']
 
 // Easing, as motion-control rigs key it: a cubic Bezier from (0,0) to (1,1)
@@ -46,6 +46,9 @@ export function clipOptions(o, tool, { seconds = 6 } = {}) {
     skip: number('skip', 0, 0, 600000),
     slow: number('slow', 6, 1, 60),
     clockMode: o.clock ?? 'virtual',
+    // The shutter angle: 0 is an instant per frame, 180 is open for half of each frame's time
+    shutter: number('shutter', 0, 0, 360),
+    samples: Math.round(number('shutter-samples', 8, 2, 32)),
     lock: !!o.lock,
     fadeIn: number('fade-in', 0, 0, 10),
     fadeOut: number('fade-out', 0, 0, 10),

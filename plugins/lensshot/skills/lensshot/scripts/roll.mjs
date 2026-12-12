@@ -54,6 +54,10 @@
 //                the scene passes (default: the middle of the clip)
 //   --rack-over  how long the pull takes, in seconds (default about a third
 //                of the clip, at least 0.8)
+//   --shutter N  motion blur: the shutter angle in degrees, 0..360 (default 0, an
+//                instant per frame; 180 is a film camera's). Each frame is the
+//                average of --shutter-samples (default 8) instants across the
+//                exposure, so a clip takes that many times longer to render
 //   --end-focus-at, --end-at, --end-zoom, --end-distance, --end-f-stop
 //                the last keyframe of a move whose first is the shot's own
 //                framing (--focus-at, --at, --zoom, --distance, --f-stop): the
@@ -271,10 +275,11 @@ try {
   let lost = 0
   const began = Date.now()
   const wallStart = Date.now()
+  let spent = 0   // scene time the last frame's open shutter already stepped through
 
   for (let i = 0; i < frames; i++) {
     if (i > 0) {
-      if (virtual) await page.evaluate((ms) => window.__lensClock.step(ms), step)
+      if (virtual) await page.evaluate((ms) => window.__lensClock.step(ms), step - spent)
       else await page.waitForTimeout(Math.max(0, wallStart + i * step * clip.slow - Date.now()))
     }
     if (!clip.lock || waiting) {
@@ -292,17 +297,28 @@ try {
     }
     const seen = clip.lock ? first : measured
     // Until a late subject opens there is nothing to lift or to throw a shadow
-    const shot = shotAt(i, waiting ? { ...seen, overlay: false, lift: 0 } : seen, focus)
-    const captured = await source.capture(measured.planeBox)
-    await lens.setImage(captured.buffer, captured.mime)
-    // Raised elements uncover the surface beneath them: capture it without them
-    const raised = !src.image && shot.layers.some((l) => l.z > 0.5)
-    if (raised) { const beneath = await source.capture(measured.planeBox, { beneath: true }); await lens.setImage(beneath.buffer, beneath.mime, 1) }
+    const at = (j) => shotAt(Math.min(frames - 1, j), waiting ? { ...seen, overlay: false, lift: 0 } : seen, focus)
+    const shot = at(i)
     // A cut in a sequence: the shot comes up out of the dark and, if asked, goes back into it
     const up = clip.fadeIn ? Math.min(1, (i + 1) / (clip.fadeIn * fps)) : 1
     const down = clip.fadeOut ? Math.min(1, (frames - i) / (clip.fadeOut * fps)) : 1
     const fade = up * up * (3 - 2 * up) * down * down * (3 - 2 * down)
-    await lens.render({ cam: camera(shot), zoom: shot.zoom, dpr: src.dpr, scale, layers: shot.layers, keep: shot.keep, lens: shot.light ? { ...opt.lens, ...shot.light } : opt.lens, seed: i + 1, fade, under: raised })
+    // With an open shutter a frame is the average of what the camera and the scene do while it is open
+    const open = clip.shutter / 360, samples = open > 0 ? clip.samples : 1
+    spent = 0
+    for (let k = 0; k < samples; k++) {
+      if (k > 0 && virtual) { await page.evaluate((ms) => window.__lensClock.step(ms), (step * open) / samples); spent += (step * open) / samples }
+      const now = k ? at(i + (k * open) / samples) : shot
+      // A still scene is captured once per frame; only the camera moves across the exposure
+      if (k === 0 || virtual) {
+        const captured = await source.capture(measured.planeBox)
+        await lens.setImage(captured.buffer, captured.mime)
+      }
+      // Raised elements uncover the surface beneath them: capture it without them
+      const raised = !src.image && now.layers.some((l) => l.z > 0.5)
+      if (raised && (k === 0 || virtual)) { const beneath = await source.capture(measured.planeBox, { beneath: true }); await lens.setImage(beneath.buffer, beneath.mime, 1) }
+      await lens.render({ cam: camera(now), zoom: now.zoom, dpr: src.dpr, scale, layers: now.layers, keep: now.keep, lens: now.light ? { ...opt.lens, ...now.light } : opt.lens, seed: i + 1, fade, under: raised, sample: open > 0 ? k : undefined })
+    }
     const png = await lens.read('image/png')
     if (encoder) {
       if (encoder.exitCode !== null) await die(`ffmpeg stopped: ${encoderError.trim() || `exit ${encoder.exitCode}`}`)
