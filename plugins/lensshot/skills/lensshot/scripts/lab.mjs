@@ -107,7 +107,7 @@ if (browser) await browser.close()
 const template = readFileSync(resolve(here, '..', 'assets', 'lab.html'), 'utf8')
 writeFileSync(out, template.replace('/*SOURCES*/[]/*END*/', JSON.stringify(sources)))
 console.log(`lab -> ${out} (${sources.length} surface${sources.length === 1 ? '' : 's'}: ${sources.map((s) => `${s.label}${s.layers?.length ? `, ${s.layers.length} raised layer${s.layers.length === 1 ? '' : 's'} (${s.layers.map((l) => l.sel ?? 'unnamed').join(', ')})` : ''}`).join('; ')})`)
-console.log('In the page: turn the camera, set the f-stop, click to focus. Copy the line under the picture onto shoot.mjs or roll.mjs with the same source.')
+console.log('In the page: turn the camera, set the f-stop, click to focus. The Copy button holds the flags for shoot.mjs or roll.mjs: run them with the same source.')
 if (!noOpen) {
   const cmd = process.platform === 'darwin' ? ['open', [out]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', out]] : ['xdg-open', [out]]
   spawn(cmd[0], cmd[1], { stdio: 'ignore', detached: true }).on('error', () => console.log(`Open it in a browser: ${out}`)).unref()
