@@ -13,7 +13,7 @@ import { clockSource } from './clock.mjs'
 import { camera, judge, project } from './optics.mjs'
 import { openPage } from './source.mjs'
 
-export const CLIP_VALUES = ['seconds', 'fps', 'speed', 'start-at', 'delay', 'skip', 'drift', 'travel', 'travel-to', 'rack-to', 'rack-at', 'rack-over', 'ease', 'clock', 'slow', 'fade-in', 'fade-out', 'end-focus-at', 'end-at', 'end-zoom', 'end-distance', 'end-f-stop']
+export const CLIP_VALUES = ['seconds', 'fps', 'speed', 'start-at', 'delay', 'skip', 'drift', 'travel', 'travel-to', 'rack-to', 'rack-at', 'rack-over', 'ease', 'clock', 'slow', 'fade-in', 'fade-out', 'end-focus-at', 'end-at', 'end-zoom', 'end-distance', 'end-f-stop', 'end-tilt', 'end-pan', 'end-spin', 'end-key', 'end-vignette', 'end-layer']
 export const CLIP_FLAGS = ['lock', 'from-load', 'no-scout']
 
 // Easing, as motion-control rigs key it: a cubic Bezier from (0,0) to (1,1)
@@ -75,7 +75,7 @@ export function clipOptions(o, tool, { seconds = 6 } = {}) {
   if (c.travels && c.rackTo) bad('--rack-to holds the camera still; it does not combine with --travel or --travel-to')
   // Two keyframes: the shot's own framing is the first, the --end-* values the last. What an end leaves out stays as it starts
   c.end = null
-  if (['end-focus-at', 'end-at', 'end-zoom', 'end-distance', 'end-f-stop'].some((k) => o[k] !== undefined)) {
+  if (['end-focus-at', 'end-at', 'end-zoom', 'end-distance', 'end-f-stop', 'end-tilt', 'end-pan', 'end-spin', 'end-key', 'end-vignette', 'end-layer'].some((k) => o[k] !== undefined)) {
     if (c.travels || c.rackTo || o.drift) bad('the --end-* flags are the move: they do not combine with --travel, --travel-to, --rack-to or --drift')
     const pair = (name) => {
       if (o[name] === undefined) return null
@@ -84,7 +84,14 @@ export function clipOptions(o, tool, { seconds = 6 } = {}) {
       return xy
     }
     const one = (name, min, max) => (o[name] === undefined ? null : number(name, 0, min, max))
-    c.end = { focusAt: pair('end-focus-at'), at: pair('end-at'), zoom: one('end-zoom', 0.05, 40), distance: one('end-distance', 100, 100000), fstop: one('end-f-stop', 0.7, 64) }
+    c.end = { focusAt: pair('end-focus-at'), at: pair('end-at'), zoom: one('end-zoom', 0.05, 40), distance: one('end-distance', 100, 100000), fstop: one('end-f-stop', 0.7, 64),
+      tilt: one('end-tilt', -80, 80), pan: one('end-pan', -80, 80), spin: one('end-spin', -180, 180), key: one('end-key', 0, 1), vignette: one('end-vignette', 0, 1),
+      // --end-layer "<selector>@<px>": the height a --layer of the same selector ends at
+      layers: [].concat(o['end-layer'] ?? []).map((spec) => {
+        const cut = spec.lastIndexOf('@'), z = Number(spec.slice(cut + 1))
+        if (cut < 1 || !Number.isFinite(z) || z < 0) bad(`--end-layer wants "<selector>@<px>", the same selector as a --layer; got ${spec}`)
+        return { selector: spec.slice(0, cut), z }
+      }) }
   }
   c.easeName = o.ease ?? (c.rackTo ? 'rack' : 'gentle')
   const handles = EASES[c.easeName] ?? c.easeName.split(',').map(Number)
@@ -335,19 +342,27 @@ export function mover(opt, clip, plan) {
     const framing = { ...opt, zoom: z, distance: (opt.distance * zoom) / z, band: (opt.band ?? 0.8) * (tightest / z) ** 1.5, at: [opt.at[0] + d('x'), opt.at[1] + d('y')] }
     const lifted = m.subject && m.lift > 0 ? [{ ...m.subject, z: m.lift }] : []
     if (clip.end) {
-      // From the first keyframe to the last, at one angle: the focus point and its place in the frame
-      // move in a line, zoom, lens distance and f-stop by ratio (a stop is a ratio, and so is a push)
+      // From the first keyframe to the last: the focus point, its place in the frame, the angle, the light and
+      // the layers' heights move in a line, zoom, lens distance and f-stop by ratio (a stop is a ratio, and so is a push)
       const t = e + 0.5, end = clip.end, from = focus ?? m.focus
       const line = (a, b) => a + (b - a) * t, ratio = (a, b) => a * (b / a) ** t
       const point = end.focusAt ? { x: line(from.x, end.focusAt[0]), y: line(from.y, end.focusAt[1]) } : from
       // The height of the focus runs from one end's to the other's too: taken from the layer under the point it would
       // step the moment the point crosses a raised element's edge, and the picture would jump with it
-      const raised = [...m.layers, ...lifted]
-      const heightAt = (x, y) => raised.reduce((z, l) => (x >= l.x && y >= l.y && x <= l.x + l.w && y <= l.y + l.h ? Math.max(z, l.z) : z), 0)
-      const focusZ = end.focusAt ? line(heightAt(from.x, from.y), heightAt(end.focusAt[0], end.focusAt[1])) : undefined
+      const ends = new Map(end.layers.map((l) => [l.selector, l.z]))
+      const up = (l, at1) => (ends.has(l.selector) ? (at1 ? ends.get(l.selector) : line(l.z, ends.get(l.selector))) : l.z)
+      const all = [...m.layers, ...lifted]
+      const raised = all.map((l) => ({ ...l, z: Math.max(0.01, up(l)) }))
+      const heightAt = (x, y, at1) => all.reduce((z, l) => (x >= l.x && y >= l.y && x <= l.x + l.w && y <= l.y + l.h ? Math.max(z, at1 === undefined ? l.z : up(l, at1)) : z), 0)
+      const to = end.focusAt ?? [from.x, from.y]
+      const focusZ = end.focusAt || end.layers.length ? line(heightAt(from.x, from.y), heightAt(to[0], to[1], true)) : undefined
       const at = end.at ? [line(opt.at[0], end.at[0]), line(opt.at[1], end.at[1])] : opt.at
       const stop = end.fstop && opt.fstop ? { fstop: ratio(opt.fstop, end.fstop) } : {}
-      return resolveShot({ ...opt, ...stop, zoom: end.zoom ? ratio(zoom, end.zoom) : zoom, distance: end.distance ? ratio(opt.distance, end.distance) : opt.distance, at }, { ...m, focus: point, focusZ, subject: null, lift: 0, layers: raised, keep: [] })
+      const turn = {}
+      for (const k of ['tilt', 'pan', 'spin']) if (end[k] !== null) turn[k] = line(opt[k], end[k])
+      const light = {}
+      for (const k of ['key', 'vignette']) if (end[k] !== null) light[k] = line(opt.lens[k], end[k])
+      return { ...resolveShot({ ...opt, ...stop, ...turn, zoom: end.zoom ? ratio(zoom, end.zoom) : zoom, distance: end.distance ? ratio(opt.distance, end.distance) : opt.distance, at }, { ...m, focus: point, focusZ, subject: null, lift: 0, layers: raised, keep: [] }), light }
     }
     if (rack) {
       // A rack focus: the camera stays where the first frame put it and the

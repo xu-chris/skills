@@ -98,7 +98,7 @@ function measureInPage(q) {
     const found = first(layer.selector)
     if (found.error) return found
     if (!found.el) out.missing.push(`--layer ${layer.selector}`)
-    else { out.layers.push({ ...box(found.el), z: layer.z }); found.el.setAttribute('data-lensshot-raised', '') }
+    else { out.layers.push({ ...box(found.el), z: layer.z, selector: layer.selector }); found.el.setAttribute('data-lensshot-raised', '') }
   }
   // Context that stays sharp: what was asked for, and a popover's own trigger
   out.keep = []

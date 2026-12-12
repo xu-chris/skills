@@ -120,7 +120,7 @@ Finish
 
 const SHARED_VALUES = ['for', 'out', 'viewport', 'dpr', 'plane', 'radius', 'wait-for', 'wait', 'click', 'hover', 'hide', 'storage', 'prepare', 'focus', 'f-stop', 'focus-text', 'focus-at', 'rect', 'lift', 'layer', 'with', 'look', 'tilt', 'spin', 'pan', 'distance', 'zoom', 'at', 'aperture', 'band', 'edge', 'shadow-spread', 'under', 'under-reach', 'max-blur', 'vignette', 'vignette-start', 'key', 'ground', 'shadow', 'grain', 'size', 'scale', 'taps']
 const SHARED_FLAGS = ['dark', 'light', 'bleed', 'isolated', 'gate', 'help', 'json']
-const REPEAT = new Set(['click', 'hide', 'layer', 'with'])
+const REPEAT = new Set(['click', 'hide', 'layer', 'end-layer', 'with'])
 
 /**
  * Output sizes by where the picture goes: exact pixels, plus where the subject
@@ -243,7 +243,7 @@ export function sourceOptions(o, tool, { dpr, focusOptional = false }) {
   const layers = (o.layer || []).map((spec) => {
     const cut = spec.lastIndexOf('@')
     const z = Number(spec.slice(cut + 1))
-    if (cut < 1 || !Number.isFinite(z) || z <= 0) fail(tool, `--layer wants "<selector>@<px>", e.g. --layer ".toast@10"; got ${spec}`)
+    if (cut < 1 || !Number.isFinite(z) || z < 0) fail(tool, `--layer wants "<selector>@<px>", e.g. --layer ".toast@10"; got ${spec}`)
     return { selector: spec.slice(0, cut), z }
   })
   if (layers.length > MAX_LAYERS - 2) fail(tool, `at most ${MAX_LAYERS - 2} --layer elements`)

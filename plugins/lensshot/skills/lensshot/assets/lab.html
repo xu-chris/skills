@@ -191,11 +191,12 @@ function rot(tilt, pan, spin){ const [cx,sx,cy,sy,cz,sz] = [Math.cos(rad(tilt)),
   const mul=(a,b)=>a.map(r=>[0,1,2].map(j=>r[0]*b[0][j]+r[1]*b[1][j]+r[2]*b[2][j])); return mul(rx, mul(ry, rz)) }
 let over = null, playing = false   // values a preview plays, in place of the sliders
 const v = (id) => (over && id in over ? over[id] : +$(id).value)
-// Keyframes. The angle and the light are one for the whole move (the camera does not rotate in a clip);
-// each keyframe holds where the camera is over the surface, the focus point, zoom, focal length and f-stop
+// Keyframes. Each holds everything the sliders set: where the camera is over the surface, the focus point,
+// the angle, the lens, the light and the layers' lift. A move runs every one of them from Start to End
 const KF = { A: null, B: null, on: 'A' }
-const snap = () => ({ aim: [...S.aim], focus: [...S.focus], zoom: +$('zoom').value, focal: +$('focal').value, stop: +$('stop').value })
-const withKey = (k, fn) => { const keep = [S.aim, S.focus, over], z = heldZ; heldZ = null; S.aim = k.aim; S.focus = k.focus; over = { zoom: k.zoom, focal: k.focal, stop: k.stop }; const r = fn(); [S.aim, S.focus, over] = keep; heldZ = z; return r }
+const KEYED = ['zoom', 'focal', 'stop', 'tilt', 'pan', 'spin', 'key', 'vig', 'lift']
+const snap = () => ({ aim: [...S.aim], focus: [...S.focus], ...Object.fromEntries(KEYED.map((id) => [id, +$(id).value])) })
+const withKey = (k, fn) => { const keep = [S.aim, S.focus, over], z = heldZ; heldZ = null; S.aim = k.aim; S.focus = k.focus; over = Object.fromEntries(KEYED.map((id) => [id, k[id]])); const r = fn(); [S.aim, S.focus, over] = keep; heldZ = z; return r }
 // The shot in the skill's own terms: it turns the surface about the focus point and places that point with --at
 function skill(){ const M = model(), fh = focusZ(), fx = S.focus[0] - S.aim[0], fy = S.focus[1] - S.aim[1], R = M.R
   const q = [0, 1, 2].map((i) => R[i][0]*fx + R[i][1]*fy + R[i][2]*fh), dist = M.d - q[2], k = M.zoom * M.d / dist
@@ -205,17 +206,18 @@ function fromSkill(s){ S.focus = [...s.focus]; heldZ = s.h; const R = rot(v('til
   const qx = (s.at[0] - 0.5) * REF / s.zoom - R[0][2]*fh, qy = (s.at[1] - 0.5) * REF * c.height / c.width / s.zoom - R[1][2]*fh
   const det = R[0][0]*R[1][1] - R[0][1]*R[1][0], vx = (qx*R[1][1] - R[0][1]*qy) / det, vy = (R[0][0]*qy - qx*R[1][0]) / det
   const d = s.dist + R[2][0]*vx + R[2][1]*vy + R[2][2]*fh, zoom = s.zoom * s.dist / d, m = zoom * SENSOR / (REF * PXMM)
-  S.aim = [s.focus[0] - vx, s.focus[1] - vy]; over = { zoom, focal: d * PXMM * m / (1 + m), stop: 2 * Math.log2(s.N) } }
+  S.aim = [s.focus[0] - vx, s.focus[1] - vy]; over = { ...over, zoom, focal: d * PXMM * m / (1 + m), stop: 2 * Math.log2(s.N) } }
 const EASES = { gentle: [0.42, 0, 0.58, 1], settle: [0.25, 0.1, 0.25, 1], reveal: [0.85, 0, 0.15, 1], linear: [0, 0, 1, 1] }
 const bezier = ([x1, y1, x2, y2]) => (x) => { const at = (a, b, t) => 3*a*t*(1-t)**2 + 3*b*t*t*(1-t) + t**3; let lo = 0, hi = 1
   for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (at(x1, x2, mid) < x) lo = mid; else hi = mid } return at(y1, y2, (lo + hi) / 2) }
-const useKey = (name) => { KF.on = name; const k = KF[name]; S.aim = [...k.aim]; S.focus = [...k.focus]; for (const id of ['zoom', 'focal', 'stop']) $(id).value = k[id]
+const useKey = (name) => { KF.on = name; const k = KF[name]; S.aim = [...k.aim]; S.focus = [...k.focus]; for (const id of KEYED) $(id).value = k[id]
   $('kA').classList.toggle('on', name === 'A'); $('kB').classList.toggle('on', name === 'B'); head(name === 'A' ? 0 : 1); draw() }
 // The move as roll.mjs will make it: the skill's values run from one keyframe to the other along the ease
 let stopPlay = null
 function showAt(p){ const a = withKey(KF.A, skill), b = withKey(KF.B, skill), t = bezier(EASES[$('ease').value])(p)
   const line = (x, y) => x + (y - x) * t, ratio = (x, y) => x * (y / x) ** t
   playing = true
+  over = Object.fromEntries(['tilt', 'pan', 'spin', 'key', 'vig', 'lift'].map((id) => [id, line(KF.A[id], KF.B[id])]))
   fromSkill({ h: line(a.h, b.h), focus: [line(a.focus[0], b.focus[0]), line(a.focus[1], b.focus[1])], at: [line(a.at[0], b.at[0]), line(a.at[1], b.at[1])], zoom: ratio(a.zoom, b.zoom), dist: ratio(a.dist, b.dist), N: ratio(a.N, b.N) })
   head(p); draw() }
 const head = (p) => { $('head').style.left = p * 100 + '%'; $('time').textContent = (p * v('secs')).toFixed(1) + ' s' }
@@ -279,10 +281,14 @@ function draw(){
   if (playing) return
   // Two keyframes: what is on screen belongs to the active one
   KF[KF.on] = snap()
-  const a = withKey(KF.A ?? KF.B, skill), b = KF.B && KF.A && JSON.stringify(KF.A) !== JSON.stringify(KF.B) ? withKey(KF.B, skill) : null
+  const ka = KF.A ?? KF.B, kb = KF.B && KF.A && JSON.stringify(KF.A) !== JSON.stringify(KF.B) ? KF.B : null
+  const a = withKey(ka, skill), b = kb && withKey(kb, skill)
   const xy = (p, n = 0) => p.map((x) => x.toFixed(n)).join(',')
-  $('flags').textContent = `--tilt ${v('tilt')} --pan ${v('pan')} --spin ${v('spin')} --distance ${Math.round(a.dist)} --zoom ${a.zoom.toFixed(3)} --at ${xy(a.at, 3)} --focus-at ${xy(a.focus)} --f-stop ${a.N.toFixed(1)} --key ${v('key')} --vignette ${v('vig')} --size ${REF}x${Math.round(REF * H / W)}${L.slice(1).filter((l) => l.sel && l.z > 0).map((l) => ` --layer '${l.sel}@${Math.round(l.z)}'`).join('')}`
-    + (b ? ` --end-distance ${Math.round(b.dist)} --end-zoom ${b.zoom.toFixed(3)} --end-at ${xy(b.at, 3)} --end-focus-at ${xy(b.focus)} --end-f-stop ${b.N.toFixed(1)} --seconds ${v('secs')} --ease ${$('ease').value}` : '')
+  const named = cur.layers.filter((l) => l.sel), lifts = kb && kb.lift !== ka.lift
+  const ends = !kb ? '' : [['tilt', 'tilt'], ['pan', 'pan'], ['spin', 'spin'], ['key', 'key'], ['vig', 'vignette']].filter(([id]) => kb[id] !== ka[id]).map(([id, flag]) => ` --end-${flag} ${kb[id]}`).join('')
+    + (lifts ? named.map((l) => ` --end-layer '${l.sel}@${Math.round(l.level * kb.lift)}'`).join('') : '')
+  $('flags').textContent = `--tilt ${ka.tilt} --pan ${ka.pan} --spin ${ka.spin} --distance ${Math.round(a.dist)} --zoom ${a.zoom.toFixed(3)} --at ${xy(a.at, 3)} --focus-at ${xy(a.focus)} --f-stop ${a.N.toFixed(1)} --key ${ka.key} --vignette ${ka.vig} --size ${REF}x${Math.round(REF * H / W)}${named.filter(() => lifts || ka.lift > 0).map((l) => ` --layer '${l.sel}@${Math.round(l.level * ka.lift)}'`).join('')}`
+    + (b ? ` --end-distance ${Math.round(b.dist)} --end-zoom ${b.zoom.toFixed(3)} --end-at ${xy(b.at, 3)} --end-focus-at ${xy(b.focus)} --end-f-stop ${b.N.toFixed(1)}${ends} --seconds ${v('secs')} --ease ${$('ease').value}` : '')
   $('kPlay').disabled = !KF.B; $('kClear').disabled = !KF.B; $('kB').classList.toggle('unset', !KF.B); $('move').hidden = !KF.B
   const secs = v('secs'), every = secs > 12 ? 2 : 1; $('ruler').innerHTML = Array.from({ length: Math.floor(secs / every) + 1 }, (_, i) => `<i style="left:${i * every / secs * 100}%">${i * every}s</i>`).join('')
   head(KF.on === 'A' ? 0 : 1)

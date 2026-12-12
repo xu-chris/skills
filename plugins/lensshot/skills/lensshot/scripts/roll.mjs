@@ -57,8 +57,10 @@
 //   --end-focus-at, --end-at, --end-zoom, --end-distance, --end-f-stop
 //                the last keyframe of a move whose first is the shot's own
 //                framing (--focus-at, --at, --zoom, --distance, --f-stop): the
-//                camera travels from one to the other at a fixed angle. Give
-//                only what changes. The lens lab (lab.mjs) writes both ends:
+//                camera travels from one to the other. --end-tilt, --end-pan,
+//                --end-spin turn it on the way, --end-key and --end-vignette
+//                change the light, --end-layer "<sel>@N" the height a --layer
+//                of the same selector ends at. Give only what changes. The lens lab (lab.mjs) writes both ends:
 //                set Start and End there and copy the line. --end-f-stop
 //                needs --f-stop for the start. Not with --travel, --rack-to
 //                or --drift
@@ -300,7 +302,7 @@ try {
     const up = clip.fadeIn ? Math.min(1, (i + 1) / (clip.fadeIn * fps)) : 1
     const down = clip.fadeOut ? Math.min(1, (frames - i) / (clip.fadeOut * fps)) : 1
     const fade = up * up * (3 - 2 * up) * down * down * (3 - 2 * down)
-    await lens.render({ cam: camera(shot), zoom: shot.zoom, dpr: src.dpr, scale, layers: shot.layers, keep: shot.keep, lens: opt.lens, seed: i + 1, fade, under: raised })
+    await lens.render({ cam: camera(shot), zoom: shot.zoom, dpr: src.dpr, scale, layers: shot.layers, keep: shot.keep, lens: shot.light ? { ...opt.lens, ...shot.light } : opt.lens, seed: i + 1, fade, under: raised })
     const png = await lens.read('image/png')
     if (encoder) {
       if (encoder.exitCode !== null) await die(`ffmpeg stopped: ${encoderError.trim() || `exit ${encoder.exitCode}`}`)
