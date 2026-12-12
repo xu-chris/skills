@@ -2,7 +2,7 @@
 // turns them plus a measured page into one resolved shot.
 
 import { readFileSync } from 'node:fs'
-import { DEFAULTS, LOOKS, autoZoom, lookFor } from './optics.mjs'
+import { DEFAULTS, LOOKS, PX_MM, autoZoom, lookFor } from './optics.mjs'
 import { MAX_LAYERS } from './lens.mjs'
 
 export const SHARED_HELP = `
@@ -34,10 +34,12 @@ Focus (one of)
 Depth
   --lift N           raise the focus element N px off the plane, toward the
                      lens: it shifts against the surface and throws a shadow.
-                     Default 0: a popover stays where the page drew it, with
-                     the page's own shadow, and focus alone sets it apart.
-                     Lifting uncovers a strip of surface the capture never
-                     saw, which is filled in smooth; keep it small (6 to 14)
+                     Default 24 for a popover, menu or dialog, 0 for an
+                     element in the page's flow; --lift 0 leaves a popover
+                     where the page drew it.
+                     On a page the surface beneath is captured on its own;
+                     on a plain image the uncovered strip is filled in
+                     smooth, so keep the lift small there
   --layer "<sel>@N"  float another element N px above the plane (repeatable):
                      a second card, a toast. Lower than --lift
   --with <sel>       context the focus area should reach (repeatable): what
@@ -56,7 +58,7 @@ Output
                      unless --at says otherwise. Replaces --size and --scale
 
 Camera
-  --look <name>      rise, fall, low, desk, side for a landscape frame; column,
+  --look <name>      rise, fall, low, desk, side, even, straight for a landscape frame; column,
                      aisle, over for a tall one. Default: rise, or column when
                      the frame is taller than wide
   --tilt N           degrees tipped back, top away from the lens
@@ -66,27 +68,45 @@ Camera
   --zoom N           size of the UI at the focus point (default: the focus
                      element spans about 40% of the frame)
   --at fx,fy         where the focus point sits in the frame, 0..1 (default 0.5,0.5)
+  --isolated         the subject stands alone in the dark on purpose: a few
+                     controls or one panel with empty surface or ground around
+                     them, as an opening or a breather shot in a film. The gate
+                     then allows an emptier frame (ground:, bare:) but still wants
+                     the subject whole, sharp and at least a seventh of the width.
+                     Use with --key, so the emptiness is darkness and not grey
   --bleed            the focus element may run off the frame. Assumed for a wide
                      element in the plane (a table row); a lifted one is kept whole
 
 Lens
-  --aperture N       how wide open: blur px per 100px of depth, outside the
-                     focus area (default ${DEFAULTS.aperture}; 0 turns depth of field off, 12
-                     is very shallow)
-  --band N           depth of the band of focus. The lens is sharp where the
-                     surface meets its focal plane: a strip right across the
-                     frame at the subject's depth, broad where the surface is
-                     near and tapering away. 1 holds the subject to its far
-                     corners; the default ${DEFAULTS.band} lets those corners soften a
-                     little, so it sits in its surroundings; lower for a thinner
-                     band
-  --edge N           blur that grows with distance from the focus area whatever
-                     the depth, px (default ${DEFAULTS.edge})
+  --f-stop N         the aperture, as on a camera: 1.4 wide open, 2.8, 5.6, 11
+                     nearly everything sharp. The blur is that of a thin lens on
+                     a full-frame sensor, with a px of the UI ${PX_MM}mm wide: it grows
+                     with distance from the focal plane and with magnification,
+                     so a closer shot is shallower at the same stop. Default:
+                     solved from --band. The log prints the lens (focal length,
+                     f-stop, subject distance, depth of field)
+  --band N           with no --f-stop: how much of the subject the depth of
+                     field holds. The lens is sharp where the surface meets its
+                     focal plane: a strip right across the frame at the
+                     subject's depth. The stop is chosen so the subject's far
+                     corners, scaled by this, only just soften: 1 holds the
+                     whole subject, the default ${DEFAULTS.band} lets its corners go a
+                     little soft, 0.4 keeps only its middle sharp (a wider
+                     aperture, more blur everywhere else)
+  --aperture N       the same in the lens's own unit: blur px per 100px of depth
+                     (overrides --f-stop; 0 turns depth of field off)
+  --edge N           blur added toward the far ends of the frame whatever the
+                     depth, px (default ${DEFAULTS.edge}; not something a lens does)
   --under N          extra blur of the UI beneath a lifted element, px (default
                      ${DEFAULTS.under}: none), fading over --under-reach px (default ${DEFAULTS.reach})
   --max-blur N       cap on any blur, px (default ${DEFAULTS.maxBlur})
 
 Finish
+  --key N            0..1 a key light on the subject: the band of focus is lit in
+                     full and the surface falls into the dark with distance from
+                     it, so darkness isolates the subject and the blur can stay
+                     mild (default ${DEFAULTS.key}; 0.5 to 0.8 on a dark UI for the low-key
+                     film look; leave at 0 on a light UI)
   --vignette N       0..1 darkening toward the corners (default ${DEFAULTS.vignette}, a light
                      falloff; 0.7 and up is the dramatic, near-black corner)
   --vignette-start N where it begins, 0 center .. 1 corner (default ${DEFAULTS.vignetteStart})
@@ -98,8 +118,8 @@ Finish
   --grain N          film grain, 0..0.08 (default ${DEFAULTS.grain}); it also dithers
                      dark gradients, so keep a little`
 
-const SHARED_VALUES = ['for', 'out', 'viewport', 'dpr', 'plane', 'radius', 'wait-for', 'wait', 'click', 'hover', 'hide', 'storage', 'prepare', 'focus', 'focus-text', 'focus-at', 'rect', 'lift', 'layer', 'with', 'look', 'tilt', 'spin', 'pan', 'distance', 'zoom', 'at', 'aperture', 'band', 'edge', 'shadow-spread', 'under', 'under-reach', 'max-blur', 'vignette', 'vignette-start', 'ground', 'shadow', 'grain', 'size', 'scale', 'taps']
-const SHARED_FLAGS = ['dark', 'light', 'bleed', 'gate', 'help', 'json']
+const SHARED_VALUES = ['for', 'out', 'viewport', 'dpr', 'plane', 'radius', 'wait-for', 'wait', 'click', 'hover', 'hide', 'storage', 'prepare', 'focus', 'f-stop', 'focus-text', 'focus-at', 'rect', 'lift', 'layer', 'with', 'look', 'tilt', 'spin', 'pan', 'distance', 'zoom', 'at', 'aperture', 'band', 'edge', 'shadow-spread', 'under', 'under-reach', 'max-blur', 'vignette', 'vignette-start', 'key', 'ground', 'shadow', 'grain', 'size', 'scale', 'taps']
+const SHARED_FLAGS = ['dark', 'light', 'bleed', 'isolated', 'gate', 'help', 'json']
 const REPEAT = new Set(['click', 'hide', 'layer', 'with'])
 
 /**
@@ -287,14 +307,17 @@ export function shotOptions(o, tool, { size, scale }) {
     zoom: o.zoom === undefined ? null : num(tool, o, 'zoom', 1, { min: 0.1, max: 12 }),
     bleed: !!o.bleed,
     band: num(tool, o, 'band', DEFAULTS.band, { min: 0.2, max: 4 }),
+    fstop: o['f-stop'] === undefined ? null : num(tool, o, 'f-stop', 2.8, { min: 0.7, max: 64 }),
     radius: o.radius === undefined ? null : num(tool, o, 'radius', 0, { min: 0 }),
     lens: {
-      aperture: num(tool, o, 'aperture', DEFAULTS.aperture, { min: 0, max: 60 }),
+      aperture: o.aperture === undefined ? null : num(tool, o, 'aperture', 0, { min: 0, max: 60 }),
       edge: num(tool, o, 'edge', DEFAULTS.edge, { min: 0, max: 60 }),
       under: num(tool, o, 'under', DEFAULTS.under, { min: 0, max: 60 }),
       reach: num(tool, o, 'under-reach', DEFAULTS.reach, { min: 0, max: 4000 }),
       maxBlur: num(tool, o, 'max-blur', DEFAULTS.maxBlur, { min: 0, max: 120 }),
       vignette: num(tool, o, 'vignette', DEFAULTS.vignette, { min: 0, max: 1 }),
+      key: num(tool, o, 'key', DEFAULTS.key, { min: 0, max: 1 }),
+      isolated: !!o.isolated,
       vignetteStart: num(tool, o, 'vignette-start', DEFAULTS.vignetteStart, { min: 0, max: 0.99 }),
       ground,
       shadow: num(tool, o, 'shadow', DEFAULTS.shadow, { min: 0, max: 1 }),
@@ -347,10 +370,13 @@ export function resolveShot(options, measured) {
     spin: options.spin,
     distance: options.distance,
     focus: measured.focus,
+    focusZ: measured.focusZ,
     subject,
     // A wide row in the plane runs off the frame as a matter of course; a lifted element is shown whole
     subjectBleeds: options.bleed || (!!subject && !(measured.lift > 0 || measured.overlay) && subject.w * zoom > 0.6 * options.frame[0]),
     band: options.band,
+    fstop: options.fstop,
+    aperture: options.lens.aperture,
     layers,
     keep: measured.keep || [],
     // Where the surface carries content, when the page was read for it

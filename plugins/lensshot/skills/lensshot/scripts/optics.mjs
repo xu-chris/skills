@@ -49,6 +49,12 @@ export const LOOKS = {
   column: { tilt: 12, pan: -40, spin: 3, distance: 2100 },
   // Its mirror image: the surface falls away to the left
   aisle: { tilt: 12, pan: 38, spin: -3, distance: 2100 },
+  // Straight down the UI's vertical, square to its lines: no turn at all, the surface
+  // recedes directly away from the lens. A film's opening shot, travelled along
+  straight: { tilt: 56, pan: 0, spin: 0, distance: 1500 },
+  // Seen from the side more than rotated: the lines of text stay close to level and run
+  // across the frame, so they read and the camera can travel along them left to right
+  even: { tilt: 32, pan: 34, spin: -18, distance: 1900 },
   // Overhead, as from a copy stand: nearly square to the surface, a deep band
   over: { tilt: 27, pan: 4, spin: -9, distance: 2800 },
 }
@@ -59,7 +65,7 @@ export const shapeOf = ([w, h]) => (w / h >= 2.4 ? 'banner' : w / h >= 1.15 ? 'w
 /** The angles worth trying in a frame of this shape, best first. */
 export const LOOKS_FOR = {
   banner: ['low', 'rise', 'fall', 'desk'],
-  wide: ['rise', 'fall', 'low', 'desk', 'side'],
+  wide: ['rise', 'fall', 'low', 'desk', 'side', 'even', 'straight'],
   square: ['rise', 'over', 'column', 'fall', 'desk', 'aisle'],
   tall: ['column', 'over', 'aisle', 'desk', 'side'],
 }
@@ -67,13 +73,15 @@ export const lookFor = (frame) => LOOKS_FOR[shapeOf(frame)][0]
 
 export const DEFAULTS = {
   at: [0.5, 0.5],
-  aperture: 7,
+  // No fixed aperture: the f-stop is solved from --band (how much of the subject the depth of field holds)
+  aperture: null,
   band: 0.8,
-  edge: 6,
+  edge: 0,
   under: 0,
   reach: 240,
-  lift: 0,
+  lift: 24,
   maxBlur: 30,
+  key: 0,
   vignette: 0.3,
   vignetteStart: 0.38,
   ground: '#08090a',
@@ -101,7 +109,8 @@ export function rotation(tilt, pan, spin) {
  */
 export function camera(shot) {
   const R = rotation(shot.tilt, shot.pan, shot.spin)
-  const focusZ = shot.layers.reduce((z, l, i) => (i && inside(l, shot.focus) ? Math.max(z, l.z) : z), 0)
+  // The focus sits on the highest layer under the focus point, unless a move carries its height from one keyframe to the next
+  const focusZ = shot.focusZ ?? shot.layers.reduce((z, l, i) => (i && inside(l, shot.focus) ? Math.max(z, l.z) : z), 0)
   const [W, H] = shot.frame
   const cam = { R, d: shot.distance, f: shot.zoom * shot.distance, at: [shot.at[0] * W, shot.at[1] * H], focus: [shot.focus.x, shot.focus.y, focusZ] }
   // The band of focus. Depth is linear across the frame's middle, so its
@@ -126,7 +135,7 @@ export function camera(shot) {
   const mid = pts.length ? [(Math.min(...pts.map((p) => p.x)) + Math.max(...pts.map((p) => p.x))) / 2, (Math.min(...pts.map((p) => p.y)) + Math.max(...pts.map((p) => p.y))) / 2] : cam.at
   // Half the frame's reach in the band's direction, before the ends soften
   const length = 0.42 * (Math.abs(dir[0]) * W + Math.abs(dir[1]) * H) * (k / DEFAULTS.band)
-  return { ...cam, band: { cx: mid[0], cy: mid[1], x: dir[0], y: dir[1], depth, length, perPx: n } }
+  return { ...cam, band: { cx: mid[0], cy: mid[1], x: dir[0], y: dir[1], depth, length, perPx: n }, lens: thinLens(shot, depth) }
 }
 
 const inside = (l, p) => p.x >= l.x && p.x <= l.x + l.w && p.y >= l.y && p.y <= l.y + l.h
@@ -165,6 +174,46 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t)
 }
 
+/** A CSS px of the UI on a laptop display, mm; the full-frame sensor's width, mm; the acceptable circle of confusion on it, mm. */
+export const [PX_MM, SENSOR_MM, COC_MM] = [0.2, 36, 0.03]
+
+/**
+ * The lens as a camera has it. The frame is a 36mm sensor and a px of the UI
+ * is PX_MM wide, so the framing fixes the magnification m, the camera distance
+ * fixes the subject distance s, and the two fix the focal length F = s*m/(1+m).
+ * The f-stop N then gives the aperture's diameter F/N, and a point `dz` nearer
+ * than the focal plane images to a disc of diameter (F/N) * m * dz / (s - dz):
+ * in frame px per 100px of depth at the focal plane, a radius of
+ * 50 * m / ((1 + m) * N). Nothing else decides the blur.
+ * With no f-stop given it is solved, as a photographer does it: the widest
+ * aperture that still holds the subject, its far corners (scaled by --band)
+ * softening by SOFT of the frame's width and no more.
+ */
+const SOFT = 1 / 400
+export function thinLens(shot, subjectDepth) {
+  const [W] = shot.frame
+  const m = (shot.zoom * SENSOR_MM) / (W * PX_MM)
+  const s = shot.distance * PX_MM
+  const F = (s * m) / (1 + m)
+  const per = (N) => (50 * m) / ((1 + m) * N)
+  let N = shot.fstop
+  if (shot.aperture != null) N = shot.aperture > 0 ? per(shot.aperture) : Infinity
+  const solved = N == null
+  if (solved) N = Math.min(22, Math.max(1.2, per((SOFT * W * 100) / (subjectDepth * shot.zoom))))
+  const aperture = Number.isFinite(N) ? per(N) : 0
+  // Total depth of field for the acceptable circle of confusion, in mm and in px of depth
+  const dof = Number.isFinite(N) ? (2 * N * COC_MM * (1 + m)) / (m * m) : Infinity
+  return { N, solved, m, s, F, aperture, dof, dofPx: dof / PX_MM }
+}
+
+/** One line for the log: the lens in a photographer's terms. */
+export const describeLens = (cam) => {
+  const l = cam.lens
+  if (!Number.isFinite(l.N)) return 'lens: depth of field off'
+  const strip = cam.band.perPx > 1e-4 ? `, a strip ${Math.round((l.dofPx * cam.band.perPx) / 1)}px deep in the frame` : ''
+  return `lens: ${Math.round(l.F)}mm at f/${l.N.toFixed(1)}${l.solved ? ' (solved from --band)' : ''}, subject at ${(l.s / 10).toFixed(0)}cm, magnification 1:${(1 / l.m).toFixed(1)}, depth of field ${l.dof.toFixed(1)}mm${strip}`
+}
+
 /**
  * The thin-lens term. A point at object distance Z, with the lens focused at
  * Z0, images to a disc of diameter A * |Z - Z0| / Z * f / (Z0 - f) on the
@@ -186,7 +235,7 @@ export function coc(cam, shot, lens, sx, sy, z = 0) {
   const hit = unproject(cam, sx, sy, z)
   if (!hit.ok) return null
   const r = bandR(cam, sx, sy, hit.depth)
-  return Math.min(lens.maxBlur, (smooth(0.8, 2.6, r) * lens.aperture * shot.zoom * Math.abs(hit.depth) * thin(cam, hit.depth)) / 100 + lens.edge * smooth(0.9, 3, r))
+  return Math.min(lens.maxBlur, (cam.lens.aperture * shot.zoom * Math.abs(hit.depth) * thin(cam, hit.depth)) / 100 + lens.edge * smooth(0.9, 3, r))
 }
 
 /** A zoom that gives the focus element about half of the frame's width, and never a UI drawn small. */
@@ -226,6 +275,8 @@ function hasInk(ink, x, y) {
 }
 
 export function judge(shot, lens, source, scale, { groundLimit = 0.3, bandLimit = 0.16, bareLimit = 0.5, bareBand = 0.24 } = {}) {
+  // A subject isolated in the dark on purpose: emptiness is the composition, not a mistake
+  if (lens.isolated) [groundLimit, bandLimit, bareLimit, bareBand] = [0.85, 1, 0.93, 1]
   const cam = camera(shot)
   const [W, H] = shot.frame
   const plane = shot.layers[0]
@@ -269,11 +320,12 @@ export function judge(shot, lens, source, scale, { groundLimit = 0.3, bandLimit 
     const run = (counts, of) => { let n = 0; while (n < counts.length && counts[n] / of > 0.9) n++; return n / counts.length }
     const bands = [['top', run(rowsN, nx)], ['bottom', run([...rowsN].reverse(), nx)], ['left', run(colsN, ny)], ['right', run([...colsN].reverse(), ny)]].sort((a, b) => b[1] - a[1])
     const pct = (n) => Math.round((n / total) * 100)
-    if ((ground + bare) / total > bareLimit) lines.push(`bare: ${pct(ground + bare)}% of the frame has nothing on it (${pct(bare)}% bare surface with no text or controls, ${pct(ground)}% ground); it reads as an empty frame. Move toward the content with --at, raise --zoom, or pick a --look that turns content into the frame`)
+    if ((ground + bare) / total > bareLimit) lines.push(`bare: ${pct(ground + bare)}% of the frame has nothing on it (${pct(bare)}% bare surface with no text or controls, ${pct(ground)}% ground); it reads as an empty frame. With --at, place the subject nearer the empty side (what lies on its other side follows it into the frame), raise --zoom, or pick a --look that turns content into the frame`)
     else if (bands[0][1] > bareBand) lines.push(`bare: a band with nothing on it covers the ${bands[0][0]} ${Math.round(bands[0][1] * 100)}% of the frame (bare surface and ground); move the subject with --at so content fills that side, or raise --zoom`)
   }
-  if (hits && widest < 4) lines.push(`flat: the widest blur anywhere is ${widest.toFixed(1)}px; nothing reads as depth. Raise --aperture or the angle (--tilt, --pan)`)
-  if (hits && sharp / hits > 0.5) lines.push(`deep focus: ${Math.round((sharp / hits) * 100)}% of the UI is sharp; a wide aperture keeps a narrow band. Raise --aperture, lower --band, or steepen the angle`)
+  if (hits && widest < 4) lines.push(`flat: the widest blur anywhere is ${widest.toFixed(1)}px; nothing reads as depth. Open the lens (a lower --f-stop or --band), go closer, or raise the angle (--tilt, --pan)`)
+  // A wide, isolated shot holds every panel readable: depth there is the dark, not the blur
+  if (hits && sharp / hits > 0.5 && !lens.isolated) lines.push(`deep focus: ${Math.round((sharp / hits) * 100)}% of the UI is sharp; a wide aperture keeps a narrow band. Lower --band or --f-stop, go closer, or steepen the angle`)
 
   if (subject) {
     const pts = [[subject.x, subject.y], [subject.x + subject.w, subject.y], [subject.x, subject.y + subject.h], [subject.x + subject.w, subject.y + subject.h]].map(([x, y]) => project(cam, x, y, z))
@@ -289,7 +341,7 @@ export function judge(shot, lens, source, scale, { groundLimit = 0.3, bandLimit 
     const mid = project(cam, shot.subject.x + shot.subject.w / 2, shot.subject.y + shot.subject.h / 2, z)
     const core = coc(cam, shot, lens, mid.x, mid.y, z) ?? 0
     if (core > 1.5) lines.push(`soft subject: the middle of the focus element blurs by ${core.toFixed(1)}px; the band of focus has slid off it. Deepen it with --band, or drop a --with that pulls it away`)
-    else if (soft > 14 && !shot.subjectBleeds) lines.push(`soft subject: the focus element's corners blur by ${soft.toFixed(1)}px, more than a soft edge; deepen the band of focus with --band, or lower --aperture or the angle (--tilt, --pan)`)
+    else if (soft > 14 && !shot.subjectBleeds) lines.push(`soft subject: the focus element's corners blur by ${soft.toFixed(1)}px, more than a soft edge; deepen the band of focus with --band, or stop down (a higher --f-stop), or lower the angle (--tilt, --pan)`)
   }
 
   // Source resolution where it matters: texels per output pixel at the focus point

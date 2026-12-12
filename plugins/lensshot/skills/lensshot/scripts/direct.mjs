@@ -6,7 +6,7 @@
 //
 //   node scripts/direct.mjs <url | file.html> --story <kind> --focus <selector>
 //        [--then <selector>] [--for li-vertical,ig-portrait,...]
-//        [--audience feed|site|docs|deck] [--still] [source flags]
+//        [--audience feed|site|docs|deck|film] [--still] [source flags]
 //   node scripts/direct.mjs --stories
 //
 //   --story     reveal   something opens or appears: a menu, a popover, a result
@@ -19,11 +19,16 @@
 //   --then      the second element: the effect, or where the read ends
 //   --for       sizes (see --for list). Default by audience: feed li-portrait,
 //               site hero, docs og, deck hd
-//   --audience  feed  a social feed: autoplays muted among other posts, so the
+//   --audience  film  one shot of a film of several (references/sequence.md):
+//                    a key light, a fade up after the cut, a held camera
+//                    unless the story is a read; with --avoid <look> so no
+//                    two neighbouring shots share an angle
+//               feed  a social feed: autoplays muted among other posts, so the
 //                     first frame is already the picture and the look is bolder
 //               site  a product page hero: calm, loops, nothing abrupt (default)
 //               docs  a changelog or guide: the surroundings stay legible
 //               deck  a slide or keynote: one slow, deliberate move
+//   --avoid     looks not to use, e.g. the previous shot's in a film (rise,low)
 //   --clip-source  the address to film, when the page only animates at
 //               another one (say 'page.html?play=1'); adds --from-load
 //   --still     plan stills only
@@ -54,9 +59,10 @@ const STORIES = {
     show: 'Begin close on the feature, pull out until its panel and navigation say where it is. No interaction needed. The still is the wider end.' },
 }
 const AUDIENCES = {
-  feed: { sizes: ['li-portrait'], lens: '--aperture 11 --vignette 0.45', note: 'Feed: the first frame must already be the picture (no lead-in, no fade), the payoff inside 3 seconds of the clip, 6 to 10 seconds in all: read the time stamps on the contact sheet, and if the payoff comes later, start the clip later (--start-at, --delay) or raise --speed. Darker corners and a faster falloff hold the eye against the posts around it.' },
+  feed: { sizes: ['li-portrait'], lens: '--band 0.5 --vignette 0.45', note: 'Feed: the first frame must already be the picture (no lead-in, no fade), the payoff inside 3 seconds of the clip, 6 to 10 seconds in all: read the time stamps on the contact sheet, and if the payoff comes later, start the clip later (--start-at, --delay) or raise --speed. Darker corners and a faster falloff hold the eye against the posts around it.' },
   site: { sizes: ['hero'], lens: '', note: 'Site hero: it loops beside copy, so nothing abrupt. Add --ease linear only if the clip is cut mid-move to loop.' },
-  docs: { sizes: ['docs'], lens: '--aperture 6 --edge 3', note: 'Docs: readers need the surroundings. A gentler lens, and the gentlest angle the frame allows (desk; over in a tall frame).', first: { wide: 'desk', tall: 'over' } },
+  docs: { sizes: ['docs'], lens: '--band 1.1', note: 'Docs: readers need the surroundings. A gentler lens, and the gentlest angle the frame allows (desk; over in a tall frame).', first: { wide: 'desk', tall: 'over' } },
+  film: { sizes: ['hd'], lens: '--key 0.6', clip: '--fade-in 0.4', note: 'Film: one shot of several, cut hard after the others. One event, 3.5 to 9 seconds, lit by a key light, coming up out of the dark after the cut. Mostly held shots with a slow creep; one or two travels in the whole film. The angle changes from shot to shot, chosen by what the shot shows, and no two neighbours share one: pass the previous shot\'s look as --avoid. Go closer than a still. references/sequence.md.', hold: true, more: ['even', 'low', 'desk', 'straight'] },
   deck: { sizes: ['hd'], lens: '', note: 'Deck: one slow, deliberate move a speaker can talk over.', ease: 'reveal', seconds: 9 },
 }
 
@@ -81,6 +87,7 @@ if (flag('stories')) {
   process.exit(0)
 }
 const [storyName, then, forList, audienceName, still, clipSource] = [take('story'), take('then'), take('for'), take('audience') ?? 'site', flag('still'), take('clip-source')]
+const avoid = (take('avoid') ?? '').split(',').filter(Boolean)
 const source = argv.find((a) => !a.startsWith('--'))
 const story = STORIES[storyName]
 const audience = AUDIENCES[audienceName]
@@ -106,7 +113,10 @@ const shapeOf = ([w, h]) => (w / h >= 2.4 ? 'banner' : w / h >= 1.15 ? 'wide' : 
 const looksFor = (shape) => {
   const mix = shape === 'tall' ? story.tall : shape === 'square' ? [story.looks[0], story.tall[0], story.looks[1], story.tall[1]] : shape === 'banner' ? ['low', ...story.looks] : story.looks
   const first = audience.first && (shape === 'tall' ? audience.first.tall : audience.first.wide)
-  return [...new Set([first, ...mix].filter(Boolean))]
+  const all = [...new Set([first, ...mix, ...(shape === 'wide' ? audience.more ?? [] : [])].filter(Boolean))]
+  // A film changes its angle from shot to shot: leave out the looks the neighbouring shots used
+  const fresh = all.filter((l) => !avoid.includes(l))
+  return fresh.length ? fresh : all
 }
 const rest = argv.map(q).join(' ')
 // The page that is filmed: the same one, or the address at which it animates
@@ -120,6 +130,7 @@ console.log(audience.note)
 // Watch the scene once, unseen: when it moves, when the payoff comes
 let speed = story.speed
 let scene = null
+let late = false
 const timing = { skip: 0, seconds: audience.seconds ?? (audienceName === 'feed' ? Math.min(story.seconds + 1, 10) : story.seconds), rackAt: null, notes: [] }
 if (!still) {
   const look = (extra) => tool('scout.mjs', [...clipArgs, ...(then ? ['--then', then] : []), '--speed', String(speed), '--seconds', String(Math.min(30, Math.round(12 / speed))), ...extra, '--json'])
@@ -127,7 +138,7 @@ if (!still) {
   if (scene.error) { timing.notes.push(`could not watch the scene (${scene.error}); timings are the story's defaults`); scene = null }
 }
 if (scene) {
-  const cap = audienceName === 'feed' ? 10 : 12
+  const cap = audienceName === 'feed' ? 10 : audienceName === 'film' ? 9 : 12
   const hold = audienceName === 'feed' ? 1 : 1.4
   if (!scene.moves.length) timing.notes.push('nothing on the page moves: the camera\'s move is the whole clip')
   else {
@@ -135,7 +146,10 @@ if (scene) {
     const firstMove = scene.moves[0][0]
     const shift = firstMove > 1.5 ? firstMove - 0.5 : 0
     if (shift) timing.skip = scene.suggest.skip
-    let length = scene.settles - shift + hold
+    // A shot that fades up needs the fade and a beat before the event: start that much earlier
+    const lead = audience.clip?.includes('--fade-in') ? 0.5 : 0
+    if (lead && shift) timing.skip = Math.max(0, Math.round((timing.skip - lead * speed * 1000) / 10) * 10)
+    let length = scene.settles - shift + hold + (shift ? lead : 0)
     if (scene.suggest.cutOff) timing.notes.push(`the scene is still moving ${scene.seconds}s in: it may loop, or run long. The clip is cut at ${cap}s`)
     // Too long for this audience at this speed: play it faster rather than cut the payoff
     let k = 1
@@ -152,7 +166,8 @@ if (scene) {
     const focusSel = argv[argv.indexOf('--focus') + 1]
     const payoff = scene.watched[then ?? focusSel]
     const subject = scene.watched[focusSel]
-    if (subject && !subject.atStart) timing.notes.push(subject.appears === null ? 'the subject is not on the page in this span: open its state with --click or --prepare, or start at its mark (--start-at)' : `the subject is not there on the first frame (it appears ${when(subject.appears)}s in): focus its trigger instead and keep the subject as --then, or start once it is open with --skip`)
+    if (subject && !subject.atStart) timing.notes.push(subject.appears === null ? 'the subject is not on the page in this span: open its state with --click or --prepare, or start at its mark (--start-at)' : `the subject opens ${when(subject.appears)}s into the clip: the camera is framed and focused on where it will be, so it arrives in focus (a still of it is the clip's --poster)`)
+    late = !!subject && !subject.atStart && subject.appears !== null
     const at = payoff && (payoff.changes ?? payoff.appears)
     if (at !== null && at !== undefined) {
       timing.payoff = when(at)
@@ -169,7 +184,8 @@ for (const size of sizes) {
   const shape = shapeOf([w, h])
   const looks = looksFor(shape)
   console.log(`\n${size} ${w}x${h}`)
-  const found = tool('frame.mjs', [...argv, '--for', size, '--look', looks.join(','), '--top', '3', '--json'])
+  // A subject that only opens during the clip is framed on the page as it plays
+  const found = tool('frame.mjs', late ? [...clipArgs, '--clip', '--lock', '--speed', String(speed), '--seconds', String(timing.seconds), ...(timing.skip ? ['--skip', String(timing.skip)] : []), '--for', size, '--look', looks.join(','), '--top', '3', '--json'] : [...argv, '--for', size, '--look', looks.join(','), '--top', '3', '--json'])
   if (found.error) bad(found.error)
   const a = found[0]
   const sub = a.subject
@@ -185,7 +201,7 @@ for (const size of sizes) {
   const flags = pick(a, order)
   if (shape === 'banner' && sub?.overlay) console.log('  warning: a popover in a banner is cramped or cut. A banner wants a subject that is itself wide (a row, a toolbar, a line of code): consider another --focus for this size.')
   console.log(`  angle: ${order[0]}${order.length > 1 ? ` (also passes: ${order.slice(1).join(', ')})` : ''}${shape === 'tall' && ['column', 'aisle'].includes(order[0]) ? '; the band of focus runs down the frame' : ''}`)
-  console.log(`  still: node scripts/shoot.mjs ${rest} ${flags} --gate`)
+  console.log(late ? '  still: the subject is not open when the page loads; take the clip\'s last frame (add --poster <file> to the clip command), or open the state with --click / --prepare and shoot that' : `  still: node scripts/shoot.mjs ${rest} ${flags} --gate`)
   if (still || shape === 'banner') { if (shape === 'banner' && !still) console.log('  clip: none. A banner is a still.'); continue }
 
   // The move, fitted to the frame's shape and the subject's
@@ -199,6 +215,8 @@ for (const size of sizes) {
     else if (tall && wide) { move = 'static'; why.push('a wide subject in a tall frame leaves no room to travel across it; hold, creeping in slowly, and let the UI move') }
     else move = wide ? 'truck' : 'boom'
   }
+  // In a film the UI's event carries the shot: hold and creep, unless the story is a read from one thing to another
+  if (audience.hold && ['push', 'pull'].includes(move)) { move = 'static'; why.push('in a film most shots hold and creep in; save the pushes and travels for one or two shots') }
   if (move === 'push' && tall && sub?.overlay) { move = 'static'; why.push('a popover already fills a tall frame; a full push would cut it, a slow creep does not') }
   const moves = {
     // Never a dead-still frame: a held camera still creeps in, slowly, the whole clip long
@@ -232,7 +250,7 @@ for (const size of sizes) {
   const dpr = Math.max(Number(/--dpr (\d+)/.exec(clipFlags)?.[1] ?? 3), argv.includes('--plane') ? 5 : 3)
   const withDpr = argv.includes('--dpr') ? clipFlags : `${clipFlags.replace(/ --dpr \d+/, '')} --dpr ${dpr}`
   console.log(`  move: ${moves[move][2]}${why.length ? ` (${why.join('; ')})` : ''}; ${speed}x speed, ${timing.seconds}s${scene?.moves.length ? ` (the scene settles ${timing.settles}s in)` : ''}`)
-  console.log(`  clip: node scripts/roll.mjs ${clipRest} ${withDpr}${moves[move][1] ? ` ${moves[move][1]}` : ''}${move === 'static' ? ' --lock' : ''}${ease.length ? ` ${ease.join(' ')}` : ''} ${time.join(' ')} --gate`)
+  console.log(`  clip: node scripts/roll.mjs ${clipRest} ${withDpr}${moves[move][1] ? ` ${moves[move][1]}` : ''}${move === 'static' ? ' --lock' : ''}${ease.length ? ` ${ease.join(' ')}` : ''} ${time.join(' ')}${audience.clip ? ` ${audience.clip}` : ''} --gate`)
 }
 if (timing.notes.length) console.log(`\nTiming:\n${timing.notes.map((n) => `  ${n}`).join('\n')}`)
 console.log(`\nA clip of S seconds at speed V shows S x V seconds of the scene. The clip's framing was checked on its first, middle and last frame against the page as it plays; add --out${clipSource ? '' : ', and for an animation the start (--start-at <mark> or --from-load)'}. The picture is still judged by eye (references/verify.md).`)

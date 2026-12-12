@@ -6,6 +6,8 @@
 //   node scripts/roll.mjs <url | file.html> --focus <selector>
 //        [--out shots/clip.mp4] [--seconds 6] [--fps 30] [--speed 0.5]
 //        [--size 1920x1200] [--scale 1] [--start-at <mark>] [--delay 0]
+//        [--skip <ms>] [--from-load] [--fade-in 0] [--fade-out 0]
+//        [--rack-at <seconds | mark>] [--rack-over <seconds>] [--no-scout]
 //        [--travel-to <selector> | --travel dx,dy | --rack-to <selector>]
 //        [--drift zoom=0.06] [--ease gentle|settle|reveal|linear|rack|x1,y1,x2,y2]
 //        [--lock] [--poster shots/poster.png]
@@ -16,7 +18,9 @@
 //                numbered PNG frames and no ffmpeg. A contact sheet of the
 //                clip is written beside it (<out>.sheet.jpg): read it, a clip
 //                can't be judged from its first frame
-//   --seconds    length of the clip
+//   --seconds    length of the clip (default 6), or `fit`: a beat after the
+//                scene settles, between 3 and 20 s (the scene is played
+//                through unseen first)
 //   --fps        frames per second of the clip (default 30)
 //   --crf        .mp4 quality, lower is better and larger (default 14, a
 //                master to upload: platforms recompress it; 23 for a clip
@@ -28,6 +32,10 @@
 //                before the first frame (a Stageshow stage sets it from
 //                act.mark('<mark>')); times out after 30s
 //   --delay      then let the scene run this many ms more, in real time
+//   --skip       once the clock is held, step this many ms of the scene's own
+//                time before the first frame. Exact; works with --from-load
+//   --no-scout   do not play the scene through first (no scene: lines, the
+//                last frame is checked against the first frame's layout)
 //   --from-load  hold the clock from the page's first line, so the clip starts
 //                at the scene's own time zero (an entrance animation from its
 //                first frame). For self-contained pages: one that needs timers
@@ -42,6 +50,18 @@
 //   --rack-to    pull focus from the focus element to this one while the camera
 //                holds still: a rack focus. The frame does not move; the
 //                sharp area does, pausing on each end
+//   --rack-at    when the pull lands: seconds into the clip, or a data-mark
+//                the scene passes (default: the middle of the clip)
+//   --rack-over  how long the pull takes, in seconds (default about a third
+//                of the clip, at least 0.8)
+//   --end-focus-at, --end-at, --end-zoom, --end-distance, --end-f-stop
+//                the last keyframe of a move whose first is the shot's own
+//                framing (--focus-at, --at, --zoom, --distance, --f-stop): the
+//                camera travels from one to the other at a fixed angle. Give
+//                only what changes. The lens lab (lab.mjs) writes both ends:
+//                set Start and End there and copy the line. --end-f-stop
+//                needs --f-stop for the start. Not with --travel, --rack-to
+//                or --drift
 //   --ease       how the move speeds up and slows down, as a cubic Bezier:
 //                gentle (0.42,0,0.58,1; the default), settle (0.25,0.1,0.25,1:
 //                a long tail onto the last frame), reveal (0.85,0,0.15,1:
@@ -59,12 +79,18 @@
 //                magnification rises); pulling out, it deepens. There is no rotation key: a camera that
 //                turns around a UI reads as a 3D demo, one that moves over it
 //                reads as a film
+//   --fade-in    seconds over which the shot comes up from black (default 0).
+//                For a shot cut into a sequence: 0.4 after each hard cut
+//   --fade-out   seconds over which it goes to black at the end (default 0)
 //   --lock       keep the focus and the framing where they were on the first
 //                frame: a truly static camera. Without it the camera follows
 //                the focus element, so focusing something that is dragged or
 //                animated slides the whole UI in the frame; focus a still
 //                neighbour with --lock instead. Default: the
 //                focus follows the element as it moves or resizes
+//   --size, --scale  the frame in CSS px and a factor on the output: --size
+//                1600x900 --scale 0.6 frames like 1600x900 and writes 960x540
+//                (a quick proof); --for <size> sets both for a platform
 //   --poster     also write one frame as a still (the last frame; --poster-at
 //                <seconds> picks another)
 //   --clock      virtual (default): hold and step the page's clock. real: let
@@ -72,7 +98,12 @@
 //                on the wall clock, for pages the virtual clock can't drive
 //                (video, canvas games on their own timers, server-pushed
 //                motion). Less exact: a frame may land a few ms off
-//   --gate       as shoot.mjs, judged on the first and last frame
+//   --dry        check this exact framing and move without rendering: the
+//                scene: lines and every gate line it would fail on, in seconds.
+//                frame.mjs searches for a framing; this checks the one you chose
+//   --gate       as shoot.mjs, judged before rendering on the first, middle
+//                and last frame of the move, and again on the rendered first
+//                and last frame
 //
 // Everything below is shared with shoot.mjs. For a clip, --dpr defaults to 2.
 
@@ -82,11 +113,11 @@ import { dirname, extname, join, resolve } from 'node:path'
 import { launch } from './browser.mjs'
 import { fitLensToPage, fanOut, helpFrom, parse, shotOptions, sizeList, sourceOptions } from './args.mjs'
 import { openLens } from './lens.mjs'
-import { CLIP_FLAGS, CLIP_VALUES, centerOf, clipOptions, describeTimeline, fitSeconds, judgeMove, judgeRack, mover, openAtStart, rackWindow, scout, setLength, trimTimeline } from './move.mjs'
+import { CLIP_FLAGS, CLIP_VALUES, appearsAt, onlyFocusMissing, settledMeasure, centerOf, clipOptions, describeTimeline, fitSeconds, judgeMove, judgeRack, mover, openAtStart, rackWindow, scout, setLength, trimTimeline } from './move.mjs'
 import { autoZoom, camera, judge } from './optics.mjs'
 
 const TOOL = 'roll'
-const o = parse(process.argv.slice(2), TOOL, [...CLIP_VALUES, 'poster', 'poster-at', 'crf'], CLIP_FLAGS)
+const o = parse(process.argv.slice(2), TOOL, [...CLIP_VALUES, 'poster', 'poster-at', 'crf'], [...CLIP_FLAGS, 'dry'])
 if (o.for === 'list') {
   console.log(sizeList())
   process.exit(0)
@@ -141,9 +172,10 @@ try {
   let timeline = null
   if (virtual && !o['no-scout']) {
     const dry = await openAtStart(browser, src, o, clip, { watch: true }).catch((e) => die(e.message))
-    if (dry.measured.missing.length) await die(notFound(dry.measured))
+    if (dry.measured.missing.length && !onlyFocusMissing(dry.measured)) await die(notFound(dry.measured))
     timeline = await scout(dry, clip, { selectors: [...new Set([src.focus, clip.travelTo, clip.rackTo].filter(Boolean))] })
     await dry.source.close()
+    if (dry.measured.missing.length && !settledMeasure(timeline)) await die(notFound(dry.measured))
     if (clip.fit) {
       setLength(clip, fitSeconds(clip, timeline))
       timeline = trimTimeline(timeline, clip.frames)
@@ -155,7 +187,15 @@ try {
   const start = await openAtStart(browser, src, o, clip, { onNote: (n) => notes.push(n) }).catch((e) => die(e.message))
   const { source, page } = start
   let measured = start.measured
-  if (measured.missing.length) await die(notFound(measured))
+  // The subject opens during the clip: frame and focus where it will be, and let it arrive in focus
+  let waiting = false
+  if (measured.missing.length) {
+    const settled = onlyFocusMissing(measured) && settledMeasure(timeline)
+    if (!settled) await die(notFound(measured))
+    measured = settled
+    waiting = true
+    notes.push(`the focus element is not there on the first frame; it appears ${(appearsAt(timeline) / clip.fps).toFixed(1)}s in. The camera is framed and focused on where it will be, so it arrives in focus`)
+  }
 
   // One zoom for the whole clip, from the first frame: a subject that grows should grow
   const zoom = opt.zoom ?? autoZoom(opt.frame, measured.subject)
@@ -187,6 +227,9 @@ try {
   const shotAt = mover(opt, clip, { zoom, track, rack })
   const scale = canvas[0] / opt.frame[0]
   const scene = timeline ? describeTimeline(clip, timeline) : []
+  // An event that starts while the shot is still coming up out of the dark is half lost
+  const firstMove = timeline?.bursts[0]?.from
+  if (clip.fadeIn && firstMove !== undefined && firstMove / fps < clip.fadeIn + 0.3) scene.push(`scene: the first thing happens ${(firstMove / fps).toFixed(1)}s in, while the shot is still fading up (--fade-in ${clip.fadeIn}); start ${Math.ceil((clip.fadeIn + 0.5 - firstMove / fps) * clip.speed * 10) * 100} ms of the scene earlier (a smaller --skip) so it opens in full light`)
 
   // Judge the move before drawing it: the start, the middle and the end,
   // each against the page as it will be at that moment
@@ -201,6 +244,14 @@ try {
       process.exit(1)
     }
   } else if (rackLines.some((l) => l.includes('outside'))) await die(rackLines[0])
+  if (o.dry) {
+    for (const line of scene) console.log(line)
+    for (const line of o.gate ? [] : [...rackLines, ...judgeMove(shotAt, opt, clip, { first, timeline, dpr: src.dpr, scale })]) console.log(line)
+    console.log(`look ${opt.lookName}: tilt ${opt.tilt} spin ${opt.spin} pan ${opt.pan} distance ${opt.distance}${opt.zoom ? ` zoom ${opt.zoom}` : ''}`)
+    console.log('dry run: the framing was checked on the first, middle and last frame of the move against the page as it plays; nothing was rendered. Lines above, if any, are what the gate would print')
+    await browser.close()
+    process.exit(0)
+  }
 
   let encoder = null
   let encoderError = ''
@@ -224,21 +275,32 @@ try {
       if (virtual) await page.evaluate((ms) => window.__lensClock.step(ms), step)
       else await page.waitForTimeout(Math.max(0, wallStart + i * step * clip.slow - Date.now()))
     }
-    if (!clip.lock) {
+    if (!clip.lock || waiting) {
       // The first and last frame are judged, so they are read for bare surface too
       const m = await source.measure({ ink: i === 0 || i === frames - 1 })
-      if (m.missing.length) lost++
+      if (m.missing.length) { if (!waiting) lost++ }
+      else if (clip.lock) waiting = false
       else {
+        waiting = false
         measured = m
         // The focus eases after the element; the element's own box is exact
         const k = i === 0 ? 1 : 1 - Math.exp(-step / 160)
         focus = { x: focus.x + (m.focus.x - focus.x) * k, y: focus.y + (m.focus.y - focus.y) * k }
       }
     }
-    const shot = shotAt(i, clip.lock ? first : measured, focus)
+    const seen = clip.lock ? first : measured
+    // Until a late subject opens there is nothing to lift or to throw a shadow
+    const shot = shotAt(i, waiting ? { ...seen, overlay: false, lift: 0 } : seen, focus)
     const captured = await source.capture(measured.planeBox)
     await lens.setImage(captured.buffer, captured.mime)
-    await lens.render({ cam: camera(shot), zoom: shot.zoom, dpr: src.dpr, scale, layers: shot.layers, keep: shot.keep, lens: opt.lens, seed: i + 1 })
+    // Raised elements uncover the surface beneath them: capture it without them
+    const raised = !src.image && shot.layers.some((l) => l.z > 0.5)
+    if (raised) { const beneath = await source.capture(measured.planeBox, { beneath: true }); await lens.setImage(beneath.buffer, beneath.mime, 1) }
+    // A cut in a sequence: the shot comes up out of the dark and, if asked, goes back into it
+    const up = clip.fadeIn ? Math.min(1, (i + 1) / (clip.fadeIn * fps)) : 1
+    const down = clip.fadeOut ? Math.min(1, (frames - i) / (clip.fadeOut * fps)) : 1
+    const fade = up * up * (3 - 2 * up) * down * down * (3 - 2 * down)
+    await lens.render({ cam: camera(shot), zoom: shot.zoom, dpr: src.dpr, scale, layers: shot.layers, keep: shot.keep, lens: opt.lens, seed: i + 1, fade, under: raised })
     const png = await lens.read('image/png')
     if (encoder) {
       if (encoder.exitCode !== null) await die(`ffmpeg stopped: ${encoderError.trim() || `exit ${encoder.exitCode}`}`)
@@ -254,7 +316,7 @@ try {
       // A push is judged for deep focus where the camera is closest
       const push = clip.drift?.zoom ?? clip.driftZoomShare ?? 0
       const wideEnd = push && i !== (push > 0 ? frames - 1 : 0)
-      for (const line of judge(shot, opt.lens, { dpr: src.dpr }, scale)) if (!(wideEnd && line.startsWith('deep focus'))) lines.add(line)
+      for (const line of judge(shot, opt.lens, { dpr: src.dpr }, scale)) if (!(wideEnd && line.startsWith("deep focus"))) if (!(waiting && line.startsWith('bare'))) lines.add(line)
     }
     if (i && i % 30 === 0) process.stderr.write(`roll: frame ${i} of ${frames} (${((Date.now() - began) / i / 1000).toFixed(2)}s each)\n`)
   }

@@ -9,6 +9,7 @@ npm install
 node scripts/shoot.mjs examples/tideway/index.html --focus '[data-lens=guard]' --at 0.46,0.42 --gate
 node scripts/roll.mjs 'examples/tideway/index.html?play=1' --focus '[data-lens=guard]' --from-load --speed 0.5
 node scripts/direct.mjs examples/tideway/index.html --story reveal --focus '[data-lens=guard]' --for ig-reel,li-video --audience feed
+node scripts/lab.mjs examples/tideway/index.html   # the lens lab: find a shot by hand in the browser
 node scripts/selftest.mjs
 ```
 

@@ -21,15 +21,15 @@ Open the file. Then, in order:
 
 | You see | You do |
 |---|---|
-| Too much of the subject is soft | `--band` up (1.2 holds it whole), or `--aperture` down |
+| Too much of the subject is soft | `--band` up (1.2 holds it whole), or a higher `--f-stop` |
 | The subject looks cut out and pasted on | `--band` down toward 0.7 so its edges soften |
 | What explains the subject is mush | `--with <selector>`; or `--band` up, or a `--look` whose band runs through it |
-| The neighbors are too readable; the subject doesn't lead | A `--look` that turns them out of the band; `--aperture` up, `--band` down |
+| The neighbors are too readable; the subject doesn't lead | A `--look` that turns them out of the band; `--band` down or a lower `--f-stop` |
 | The UI floats in black | `--zoom` up; `--at` toward the UI; a larger `--viewport` |
 | The subject is cut | `--zoom` down or `--at`; `--bleed` only if it is a row or panel |
 | The sharp text looks enlarged, fuzzy | `--dpr` up to what `soft source:` says |
 | Corners too dark, or dirty on a light UI | `--vignette` down; light UIs 0.3 or less, with `--ground` matched |
-| A smooth band or block beside a lifted popover | `--lift 0` (the default), and let `--shadow` carry the depth |
+| A smooth band or block beside a lifted popover (a plain image has no surface beneath it to show) | a lower `--lift` (the default is 24), down to `--lift 0`, and let `--shadow` carry the depth |
 | The popover looks flat on the page | `--shadow` up, `--shadow-spread` up |
 | A visible edge where the capture ends | `--ground` to the page's color; or make the edge a window with `--plane` and `--radius` |
 | It reads as an effect | Reset the lens flags to defaults; fix the framing instead |

@@ -34,9 +34,9 @@ Two stories in one clip is two clips. A still is the last frame of the story: th
 
 | `--audience` | It is seen | So |
 |---|---|---|
-| `feed` | Autoplaying, muted, between other posts | The first frame is already the picture: no lead-in, no fade. Payoff inside 3 seconds, 6 to 10 in all. A bolder lens (`--aperture 11 --vignette 0.45`) |
+| `feed` | Autoplaying, muted, between other posts | The first frame is already the picture: no lead-in, no fade. Payoff inside 3 seconds, 6 to 10 in all. A bolder lens (`--band 0.5 --vignette 0.45`) |
 | `site` | Looping beside copy on a product page | Calm, nothing abrupt. Default lens |
-| `docs` | In a changelog or guide, read closely | The surroundings stay legible: the desk angle first, a gentler lens (`--aperture 6 --edge 3`) |
+| `docs` | In a changelog or guide, read closely | The surroundings stay legible: the desk angle first, a gentler lens (`--band 1.1`) |
 | `deck` | On a slide, talked over | One slow move, easing `reveal`, 9 seconds |
 
 **The shape** (from `--for`) bends the move:

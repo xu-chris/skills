@@ -13,7 +13,7 @@ import { clockSource } from './clock.mjs'
 import { camera, judge, project } from './optics.mjs'
 import { openPage } from './source.mjs'
 
-export const CLIP_VALUES = ['seconds', 'fps', 'speed', 'start-at', 'delay', 'skip', 'drift', 'travel', 'travel-to', 'rack-to', 'rack-at', 'rack-over', 'ease', 'clock', 'slow']
+export const CLIP_VALUES = ['seconds', 'fps', 'speed', 'start-at', 'delay', 'skip', 'drift', 'travel', 'travel-to', 'rack-to', 'rack-at', 'rack-over', 'ease', 'clock', 'slow', 'fade-in', 'fade-out', 'end-focus-at', 'end-at', 'end-zoom', 'end-distance', 'end-f-stop']
 export const CLIP_FLAGS = ['lock', 'from-load', 'no-scout']
 
 // Easing, as motion-control rigs key it: a cubic Bezier from (0,0) to (1,1)
@@ -47,6 +47,8 @@ export function clipOptions(o, tool, { seconds = 6 } = {}) {
     slow: number('slow', 6, 1, 60),
     clockMode: o.clock ?? 'virtual',
     lock: !!o.lock,
+    fadeIn: number('fade-in', 0, 0, 10),
+    fadeOut: number('fade-out', 0, 0, 10),
   }
   if (!['virtual', 'real'].includes(c.clockMode)) bad(`--clock is virtual or real; got ${c.clockMode}`)
   if (fit && c.clockMode === 'real') bad('--seconds fit needs the virtual clock: it plays the scene through first to find where it settles')
@@ -71,6 +73,19 @@ export function clipOptions(o, tool, { seconds = 6 } = {}) {
   c.rackTo = o['rack-to'] ?? null
   c.travels = !!(c.travelBy || c.travelTo)
   if (c.travels && c.rackTo) bad('--rack-to holds the camera still; it does not combine with --travel or --travel-to')
+  // Two keyframes: the shot's own framing is the first, the --end-* values the last. What an end leaves out stays as it starts
+  c.end = null
+  if (['end-focus-at', 'end-at', 'end-zoom', 'end-distance', 'end-f-stop'].some((k) => o[k] !== undefined)) {
+    if (c.travels || c.rackTo || o.drift) bad('the --end-* flags are the move: they do not combine with --travel, --travel-to, --rack-to or --drift')
+    const pair = (name) => {
+      if (o[name] === undefined) return null
+      const xy = String(o[name]).split(',').map(Number)
+      if (xy.length !== 2 || xy.some((n) => !Number.isFinite(n))) bad(`--${name} wants two numbers, x,y; got ${o[name]}`)
+      return xy
+    }
+    const one = (name, min, max) => (o[name] === undefined ? null : number(name, 0, min, max))
+    c.end = { focusAt: pair('end-focus-at'), at: pair('end-at'), zoom: one('end-zoom', 0.05, 40), distance: one('end-distance', 100, 100000), fstop: one('end-f-stop', 0.7, 64) }
+  }
   c.easeName = o.ease ?? (c.rackTo ? 'rack' : 'gentle')
   const handles = EASES[c.easeName] ?? c.easeName.split(',').map(Number)
   if (handles.length !== 4 || handles.some((n) => !Number.isFinite(n))) bad(`--ease is one of ${Object.keys(EASES).join(', ')} or four Bezier handles x1,y1,x2,y2; got ${o.ease}`)
@@ -175,7 +190,8 @@ export async function scout(start, clip, { selectors = [], every = Math.max(1, M
     prev = i
     const m = i === 0 ? start.measured : await source.measure({ ink: inkAt.has(i) })
     const missing = m.missing.length > 0
-    if (missing) lost++
+    // Frames before a late subject first appears are a wait, not a loss
+    if (missing && states.some((s) => s.m)) lost++
     else plane = m.planeBox
     const p = await page.evaluate(probeInPage, { selectors, plane })
     for (const name of p.marks) if (!seen.has(name)) { seen.add(name); marks.push({ name, i }) }
@@ -228,10 +244,21 @@ function summarize(t) {
   }
 }
 
+/** True when all that is missing is the focus element: it may simply not have opened yet. */
+export const onlyFocusMissing = (m) => m.missing.length > 0 && m.missing.every((x) => x.startsWith('--focus'))
+/**
+ * A subject that appears during the clip (a menu that opens, a panel that
+ * slides in): the page as measured once it is there and settled, so the
+ * camera can be framed and focused on where it will be. Null if it never shows.
+ */
+export const settledMeasure = (timeline) => [...(timeline?.states ?? [])].reverse().find((s) => s.m)?.m ?? null
+/** When (frame) a late subject first shows, or null. */
+export const appearsAt = (timeline) => timeline?.states.find((s) => s.m)?.i ?? null
+
 /** Cut a timeline to the first `frames` frames (for --seconds fit). */
 export function trimTimeline(t, frames) {
   const states = t.states.filter((s) => s.i <= frames - 1)
-  return summarize({ every: t.every, frames, states, marks: t.marks.filter((m) => m.i <= frames - 1), lost: states.filter((s) => !s.m).length, selectors: t.selectors })
+  return summarize({ every: t.every, frames, states, marks: t.marks.filter((m) => m.i <= frames - 1), lost: states.filter((s, k) => !s.m && states.slice(0, k).some((p) => p.m)).length, selectors: t.selectors })
 }
 
 /** A clip length that ends a beat after the scene settles. */
@@ -247,14 +274,14 @@ export function describeTimeline(clip, t) {
   if (!t.bursts.length) lines.push(`scene: nothing on the page moves in these ${clip.seconds}s; the camera's move is the whole clip`)
   else {
     lines.push(`scene: the page moves ${t.bursts.map((b) => `${s(b.from)}-${s(b.to)}`).join(', ')} of ${clip.seconds}s and has settled by ${s(t.settle)}`)
-    if (t.settle >= clip.frames - 1 - t.every) lines.push('scene: still moving on the last frame: the clip cuts it off. Lengthen --seconds (or --seconds fit), or raise --speed')
+    if (t.settle >= clip.frames - 1 - t.every) lines.push('scene: still moving on the last frame: the clip cuts it off. Lengthen --seconds (or --seconds fit), or raise --speed; fine if the cut is deliberate (the next event has a shot of its own)')
     else if (!clip.fit && clip.seconds - t.settle / clip.fps > Math.max(3, clip.seconds * 0.5)) lines.push(`scene: the last ${(clip.seconds - t.settle / clip.fps).toFixed(1)}s show nothing new; --seconds fit ends a beat after it settles`)
     if (t.bursts[0].from / clip.fps > 2.5) lines.push(`scene: nothing happens for the first ${s(t.bursts[0].from)}; start later with --skip ${Math.round(((t.bursts[0].from / clip.fps) * clip.speed - 0.4) * 1000)} (ms of the scene)`)
   }
   if (t.marks.length) lines.push(`marks: ${t.marks.map((m) => `${m.name} ${s(m.i)}`).join(', ')}`)
   for (const [selector, c] of Object.entries(t.changes)) {
     if (!c.present) lines.push(`${selector}: never on the page in this span`)
-    else if (c.first === null) lines.push(`${selector}: there from the start, does not change`)
+    else if (c.first === null) lines.push(`${selector}: there from the start; its box, text and markup do not change (motion drawn by CSS alone inside it, a tick or a switch, is not seen here: read the scene: lines for that)`)
     else lines.push(`${selector}: ${c.appears !== null ? `appears ${s(c.appears)}` : `changes from ${s(c.first)}`}, settled by ${s(c.last)}`)
   }
   return lines
@@ -307,6 +334,21 @@ export function mover(opt, clip, plan) {
     const tightest = zoom + Math.abs(drift.zoom ?? 0) / 2
     const framing = { ...opt, zoom: z, distance: (opt.distance * zoom) / z, band: (opt.band ?? 0.8) * (tightest / z) ** 1.5, at: [opt.at[0] + d('x'), opt.at[1] + d('y')] }
     const lifted = m.subject && m.lift > 0 ? [{ ...m.subject, z: m.lift }] : []
+    if (clip.end) {
+      // From the first keyframe to the last, at one angle: the focus point and its place in the frame
+      // move in a line, zoom, lens distance and f-stop by ratio (a stop is a ratio, and so is a push)
+      const t = e + 0.5, end = clip.end, from = focus ?? m.focus
+      const line = (a, b) => a + (b - a) * t, ratio = (a, b) => a * (b / a) ** t
+      const point = end.focusAt ? { x: line(from.x, end.focusAt[0]), y: line(from.y, end.focusAt[1]) } : from
+      // The height of the focus runs from one end's to the other's too: taken from the layer under the point it would
+      // step the moment the point crosses a raised element's edge, and the picture would jump with it
+      const raised = [...m.layers, ...lifted]
+      const heightAt = (x, y) => raised.reduce((z, l) => (x >= l.x && y >= l.y && x <= l.x + l.w && y <= l.y + l.h ? Math.max(z, l.z) : z), 0)
+      const focusZ = end.focusAt ? line(heightAt(from.x, from.y), heightAt(end.focusAt[0], end.focusAt[1])) : undefined
+      const at = end.at ? [line(opt.at[0], end.at[0]), line(opt.at[1], end.at[1])] : opt.at
+      const stop = end.fstop && opt.fstop ? { fstop: ratio(opt.fstop, end.fstop) } : {}
+      return resolveShot({ ...opt, ...stop, zoom: end.zoom ? ratio(zoom, end.zoom) : zoom, distance: end.distance ? ratio(opt.distance, end.distance) : opt.distance, at }, { ...m, focus: point, focusZ, subject: null, lift: 0, layers: raised, keep: [] })
+    }
     if (rack) {
       // A rack focus: the camera stays where the first frame put it and the
       // plane of focus moves. Re-pivoting the camera on the new point, at the
@@ -351,9 +393,15 @@ export function judgeMove(shotAt, opt, clip, { first, timeline, dpr, scale, limi
   const push = clip.drift?.zoom ?? clip.driftZoomShare ?? 0
   const picks = [[0, 'at the start'], [Math.floor((clip.frames - 1) / 2), 'in the middle'], [clip.frames - 1, 'at the end']]
   for (const [i, when] of clip.frames > 2 ? picks : picks.slice(0, 1)) {
-    const m = clip.lock ? first : timeline?.at(i)?.m ?? first
+    const seen = clip.lock ? first : timeline?.at(i)?.m ?? first
+    // Bare surface is read from the nearest look at the page that mapped it
+    const m = seen.ink ? seen : { ...seen, ink: first.ink }
+    const opens = appearsAt(timeline)
+    const waiting = !!timeline && !timeline.states[0]?.m && opens !== null && i < opens
     for (const line of judge(shotAt(i, m, m.focus), opt.lens, { dpr }, scale, limits)) {
       const head = line.split(':')[0]
+      // The beat before a late subject opens is emptier by design
+      if (waiting && head === 'bare') continue
       // Further off, the lens holds more depth: a push is judged for deep
       // focus where the camera is closest, not at its wide end
       if (head === 'deep focus' && push && i !== (push > 0 ? clip.frames - 1 : 0)) continue

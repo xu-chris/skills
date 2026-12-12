@@ -31,7 +31,7 @@ import { launch } from './browser.mjs'
 import { fanOut, fitLensToPage, helpFrom, parse, resolveShot, shotOptions, sizeList, sourceOptions } from './args.mjs'
 import { openLens } from './lens.mjs'
 import { openImage, openPage } from './source.mjs'
-import { LOOKS, camera, judge } from './optics.mjs'
+import { LOOKS, camera, describeLens, judge } from './optics.mjs'
 
 const TOOL = 'shoot'
 const o = parse(process.argv.slice(2), TOOL, [], ['sheet'])
@@ -80,11 +80,17 @@ try {
     const shotBuffer = await page.capture(m.planeBox)
     await lens.setImage(shotBuffer.buffer, shotBuffer.mime)
     capture = { dpr: src.dpr }
+    // What floats above the surface is raised off it, which uncovers the surface beneath: capture that too
+    if ((m.subject && m.overlay && m.lift > 0) || m.layers.length) {
+      const beneath = await page.capture(m.planeBox, { beneath: true })
+      await lens.setImage(beneath.buffer, beneath.mime, 1)
+      capture.under = true
+    }
     await page.close()
   }
 
   const describe = (shot) => `tilt ${shot.tilt} spin ${shot.spin} pan ${shot.pan} distance ${shot.distance} zoom ${shot.zoom}`
-  const uniforms = (shot, scale) => ({ cam: camera(shot), zoom: shot.zoom, dpr: capture.dpr, scale, layers: shot.layers, keep: shot.keep, lens: opt.lens, seed: 1 })
+  const uniforms = (shot, scale) => ({ cam: camera(shot), zoom: shot.zoom, dpr: capture.dpr, scale, layers: shot.layers, keep: shot.keep, lens: opt.lens, seed: 1, under: !!capture.under })
 
   if (o.sheet) {
     const frames = []
@@ -119,6 +125,7 @@ try {
 
   console.log(`shot -> ${out} (${canvas[0]}x${canvas[1]})`)
   console.log(`look ${o.look || 'rise'}: ${describe(shot)}`)
+  console.log(describeLens(camera(shot)))
   if (shot.subject) console.log(`focus: ${measured.subjectLabel ?? 'the given box'}${measured.lift ? `, lifted ${measured.lift}px` : ', in the plane'}`)
   else console.log(`focus: point ${shot.focus.x},${shot.focus.y}`)
   if (measured.kept.length) console.log(`focus area reaches: ${measured.kept.join(', ')}`)

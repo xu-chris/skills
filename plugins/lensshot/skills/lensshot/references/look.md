@@ -19,9 +19,9 @@ What follows from it:
 - **A rack focus needs depth between its two ends.** Two elements in the same band are both sharp; pulling focus between them changes nothing.
 - **Square to the surface there is no depth and no blur.** There is no straight-on look; `over` is the gentlest.
 
-**Depth of field.** Outside the band the lens is wide open: blur grows with distance from the focal plane, nearer and farther alike (`--aperture`), fading in over the band's edge so there is no step. The blur is a disc, as a lens draws it, with a softened rim so thin type doesn't double.
+**Depth of field.** A thin lens, computed as a camera has it: the frame is a 36mm sensor, a px of the UI is 0.2mm, so the framing fixes the magnification and the camera distance fixes the subject distance and the focal length. The f-stop (`--f-stop`) is then the only control: blur grows linearly from the focal plane on, nearer and farther alike, with no window of perfect focus. The sharp zone is a strip across the surface where it meets the focal plane, parallel-sided on the surface and tapering in the frame by perspective alone. With no `--f-stop` the stop is solved from `--band`: the widest aperture at which the subject's far corners only just soften. Every shot's log prints the lens, e.g. `lens: 87mm at f/6.3, subject at 44cm, magnification 1:4.0, depth of field 7.7mm`.
 
-**Depth by shadow.** A popover, menu or dialog stays exactly where the page drew it and throws a broad, dark, soft shadow onto the surface (`--shadow`, `--shadow-spread`). That shadow, wider and darker than a UI would ship with, is what makes it read as sitting above the page; the reference shots do the same. Raising the element off the surface (`--lift`) adds parallax but uncovers a strip of surface the capture never saw, which shows as a smooth band beside it: keep it at 0, or small. `--under N` adds a pool of blur around the element; off by default, because it reads as a smudge.
+**Depth by layer and shadow.** A popover, menu or dialog in focus is a layer of its own: it sits 24 px above the surface (`--lift`), so it shifts against the page with the angle and blurs by its own distance from the focal plane, and it throws a broad, dark, soft shadow onto the surface (`--shadow`, `--shadow-spread`), wider and darker than a UI would ship with. The picture is built background first: the surface is captured on its own, without the element, so the lift uncovers the real page beneath it. `--lift 0` leaves the element where the page drew it. (On a plain image there is no surface beneath to capture, and the uncovered strip is filled in smooth: keep the lift small there.) `--under N` adds a pool of blur around the element; off by default, because it reads as a smudge.
 
 **Field blur.** A softening toward the far ends of the band, whatever the depth (`--edge`): the middle of the band, over the subject, is the sharpest part of the picture, and its ends at the frame's sides are a little softer, as the edge of a lens's field is.
 
@@ -45,7 +45,7 @@ with A the aperture's diameter and f the focal length. Three things follow, and 
 - **Aperture is the control.** `--aperture` is A, expressed as blur per 100px of depth at the focal plane. Wider gives a shallower depth of field; nothing else does at a given framing.
 - **Distance and focal length cancel at one framing.** Depth of field is roughly 2NCU^2 / f^2, and magnification is f / U, so if the subject stays the same size in the frame, changing the camera distance changes perspective but not depth of field. Here: `--distance` alters how strongly the surface converges; the blur at the subject stays as `--aperture` set it.
 
-Two departures from a real lens, both on purpose. The band's depth is set from the subject (so the subject is always held) instead of from an f-number and a sensor size, with the thin-lens falloff taking over outside it. And a real lens sums rays over its whole aperture, so a blurred foreground edge is partly see-through; a lifted layer is gathered and laid over the surface with soft coverage, which gives that edge, but nothing here can see behind what the capture shows.
+One departure from a real lens, on purpose: with no `--f-stop`, the stop is chosen for the subject (a photographer's judgement, automated), and in a clip it is re-solved as the framing changes, so a push keeps the subject held instead of going shallower as a fixed stop would. Pass `--f-stop` to hold one stop through a move.
 
 ## Looks
 
@@ -70,14 +70,14 @@ Any flag overrides its part of the look: `--look rise --spin -18` is rise, turne
 
 | You want | Set |
 |---|---|
-| Only the subject readable, everything else atmosphere | `--aperture 10 --edge 9` |
-| The subject and its immediate neighbors readable | `--aperture 5 --edge 3 --band 1` |
+| Only the subject readable, everything else atmosphere | `--band 0.4`, or `--f-stop 2.8` |
+| The subject and its immediate neighbors readable | `--band 1.2`, or `--f-stop 11` |
 | The subject held sharp corner to corner | `--band 1.2` |
 | A thin line of focus through the middle of the subject | `--band 0.5` |
 | Near-black corners, a pool of light | `--vignette 0.8 --vignette-start 0.25` |
 | A pool of blur beneath a lifted element | `--under 4 --under-reach 240` |
 | More depth | `--shadow 0.85 --shadow-spread 60` |
-| Real parallax under a popover | `--lift 10` (check the band it uncovers) |
+| More or less parallax under a popover | `--lift 40`, or `--lift 10` (check the band it uncovers) |
 | A light UI | `--light`; the ground, a softer shadow and a lighter vignette follow the page by themselves |
 
 ## Framing

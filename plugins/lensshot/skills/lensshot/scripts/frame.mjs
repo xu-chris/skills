@@ -40,7 +40,7 @@
 import { launch } from './browser.mjs'
 import { SIZES, helpFrom, parse, resolveShot, shotOptions, sizeList, sourceOptions } from './args.mjs'
 import { openPage } from './source.mjs'
-import { CLIP_FLAGS, CLIP_VALUES, centerOf, clipOptions, describeTimeline, fitSeconds, judgeMove, judgeRack, mover, openAtStart, rackWindow, scout, setLength, trimTimeline } from './move.mjs'
+import { CLIP_FLAGS, CLIP_VALUES, onlyFocusMissing, settledMeasure, centerOf, clipOptions, describeTimeline, fitSeconds, judgeMove, judgeRack, mover, openAtStart, rackWindow, scout, setLength, trimTimeline } from './move.mjs'
 import { LOOKS, LOOKS_FOR, autoZoom, judge, shapeOf } from './optics.mjs'
 
 const TOOL = 'frame'
@@ -140,8 +140,9 @@ try {
     process.exit(0)
   }
 
-  const measured = opened ? opened.measured : await page.measure({ ink: true })
-  if (measured.missing.length) await die(`not found on the page: ${measured.missing.join('; ')}. Run without --focus to list what is there.`)
+  let measured = opened ? opened.measured : await page.measure({ ink: true })
+  const late = !!opened && clip.clockMode === 'virtual' && onlyFocusMissing(measured)
+  if (measured.missing.length && !late) await die(`not found on the page: ${measured.missing.join('; ')}. Run without --focus to list what is there.`)
   // For a move: play the scene through, so the last frame is checked against the page as it will be then
   let timeline = null
   let track = null
@@ -152,6 +153,12 @@ try {
       if (clip.fit) {
         setLength(clip, fitSeconds(clip, timeline))
         timeline = trimTimeline(timeline, clip.frames)
+      }
+      // A subject that opens during the clip is framed where it will be
+      if (late) {
+        const settled = settledMeasure(timeline)
+        if (!settled) await die(`not found on the page at any point of the clip: ${measured.missing.join('; ')}. Run without --focus to list what is there.`)
+        measured = settled
       }
     }
     const whereIs = async (selector, i) => timeline?.target(selector, i) ?? (await centerOf(page.page, selector, measured.planeBox))

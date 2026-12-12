@@ -104,7 +104,7 @@ Or give four handles: `--ease 0.3,0,0.2,1`.
 - **Give the ramps time.** A quarter to a third of the clip should be easing in and out. With `gentle` that is built in; it is why short clips of long moves look rushed. Lengthen `--seconds` before steepening the curve.
 - **No overshoot.** Handles outside 0..1 on the y axis (bounce, elastic) rock the camera past the plane of focus; the script refuses them.
 - **One curve for everything in the clip.** Travel, push and focus share `--ease`, so focus never drifts off the subject mid-ramp.
-- **A little more depth of field while moving.** Rigs stop down for a move so the subject stays readable. Here: `--aperture 5` or `--band 1` on a tracking shot if the subject is hard to follow.
+- **A little more depth of field while moving.** Rigs stop down for a move so the subject stays readable. Here: `--band 1.1` or a stop higher on `--f-stop` on a tracking shot if the subject is hard to follow.
 
 ## Speed
 
@@ -143,3 +143,9 @@ node scripts/roll.mjs 'http://stageshow.localhost:1355/?capture=dark-hero' \
 - The stage loops. Roll one pass, from the beat that starts the story to the hold after the payoff, and stop before the reset.
 - The stage's drawn cursor is part of the capture and is filmed with it. In a close-up it can cross the subject; choose a window of the script where it has done its work, or a stage without one.
 - Prove the stage first with Stageshow's own gate. Lensshot magnifies and slows whatever is there.
+
+## A move between two keyframes
+
+`--end-focus-at x,y`, `--end-at fx,fy`, `--end-zoom`, `--end-distance` and `--end-f-stop` are the last keyframe of a move whose first is the shot's own framing. The camera travels from one to the other at one angle along `--ease`: the focus point and its place in the frame move in a line, zoom, lens distance and f-stop by ratio. Give only what changes; `--end-f-stop` needs `--f-stop` for the start. They do not combine with `--travel`, `--rack-to` or `--drift`.
+
+The lens lab writes both ends: `node scripts/lab.mjs <source>`, set the start and the end keyframe on the page's timeline, play or drag through the move, copy the line onto `roll.mjs` with the same source and viewport. The preview runs the same interpolation, so the clip follows it.

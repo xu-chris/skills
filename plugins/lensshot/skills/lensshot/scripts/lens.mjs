@@ -18,10 +18,11 @@
 // Layers composite in linear light; then the ground, the vignette, a little
 // grain (which also dithers the dark gradients) and the sRGB encode.
 //
-// A lifted element is cut from the same capture, not shot separately: no DOM
-// is touched, so it works on a live app, mid-animation, or a plain image.
-// Under its footprint the plane is filled from just outside the element's
-// edge and blurred, so the sliver that parallax reveals shows soft
+// Background first. A lifted element is cut from the capture; the plane under
+// it comes from a second capture taken with the raised elements hidden (slot
+// 1), so the sliver that parallax reveals is the real page. Without that
+// second capture (a plain image) the plane under its footprint is filled from
+// just outside the element's edge and blurred, so the sliver shows soft
 // surroundings instead of a second copy of the element.
 
 export const MAX_LAYERS = 6
@@ -33,6 +34,8 @@ precision highp sampler2D;
 #define MAXTAPS 160
 out vec4 outColor;
 uniform sampler2D uTex;
+uniform sampler2D uUnderTex;  // the same capture with the raised elements hidden: the surface beneath them
+uniform float uHasUnder;
 uniform vec2 uTexSize;      // capture, in its own pixels
 uniform float uDpr;         // capture pixels per plane CSS px
 uniform vec2 uRes;          // canvas pixels
@@ -51,6 +54,7 @@ uniform int uTaps;
 uniform vec2 uVignette;     // strength, start
 uniform vec3 uGround;       // linear
 uniform float uGrain, uSeed, uShadow, uSpread;
+uniform float uLight, uFade; // light that falls off away from the band; the frame's exposure (a fade up)
 
 // iquilezles.org/articles/distfunctions2d: a box with rounded corners
 float sdRoundBox(vec2 p, vec2 b, float r) {
@@ -130,8 +134,15 @@ void main() {
     // focal plane: a band across the frame, not a spot. Its depth is how far a point
     // is from that plane; along the band only a slow falloff toward the frame's sides
     float r = length(vec2(abs(hit.z) / uBand.z, abs(dot(frag - uMid, uBand.xy)) / uBand.w));
-    float open = smoothstep(0.8, 2.6, r);
+    // A thin lens has no window of perfect focus: the disc grows from the focal plane on, linearly
+    float open = 1.0;
     float field = uEdge * smoothstep(0.9, 3.0, r);
+    // A key light on the subject: the band is lit in full, and the surface falls
+    // into the dark with distance from it, in front and behind
+    // (a pool around the subject: across the band it falls off too, sooner than focus does)
+    float pool = length(vec2(abs(hit.z) / uBand.z, abs(dot(frag - uMid, uBand.xy)) / (uBand.w * 0.42)));
+    float away = max(pool - 0.8, 0.0);
+    light *= mix(1.0, 1.0 / (1.0 + 0.9 * away * away), uLight);
     float c = min(uMaxBlur, open * uAperture * uZoom * abs(hit.z) / 100.0 * thin + field + uUnder * under);
     if (L > 0 && sdHere > c * perCss * 1.3 + 3.0) continue;
 
@@ -162,8 +173,10 @@ void main() {
       // coarsely: every point along the edge's normal lands on the same spot,
       // which would draw streaks if it were read sharp
       float tapLod = lod;
+      // With the surface beneath on hand there is nothing to fill in
+      bool beneath = L == 0 && uHasUnder > 0.5;
       for (int M = L + 1; M < MAXL; M++) {
-        if (M >= uCount) break;
+        if (M >= uCount || beneath) break;
         if (uShape[M].y <= top) continue;
         // Only as far as the lift can uncover: none at all for a popover left in the plane
         float band = min(12.0, (uShape[M].y - top) * 1.2);
@@ -174,7 +187,8 @@ void main() {
           tapLod = max(tapLod, log2(uDpr * 44.0));
         }
       }
-      sum += vec4(textureLod(uTex, pp * uDpr / uTexSize, tapLod).rgb, 1.0) * m * wt;
+      vec3 texel = beneath ? textureLod(uUnderTex, pp * uDpr / uTexSize, tapLod).rgb : textureLod(uTex, pp * uDpr / uTexSize, tapLod).rgb;
+      sum += vec4(texel, 1.0) * m * wt;
     }
     sum /= weight;
     sum.rgb *= light;
@@ -190,7 +204,7 @@ void main() {
   float vr = length((frag - vc) / (uRes / uScale)) * 1.41421356;
   float v = smoothstep(uVignette.y, 1.08, vr);
   float dim = 1.0 - uVignette.x * v;
-  col *= dim * dim;
+  col *= dim * dim * uFade * uFade;
 
   vec3 enc = mix(col * 12.92, 1.055 * pow(max(col, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, col));
   float lum = dot(enc, vec3(0.299, 0.587, 0.114));
@@ -204,6 +218,7 @@ function runtime(FRAGMENT, MAX_LAYERS) {
   let canvas, gl, program, tex
   const loc = {}
   let texSize = [1, 1]
+  const texs = [null, null]
   const U = (name) => (loc[name] ??= gl.getUniformLocation(program, name))
   const srgb = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
 
@@ -239,23 +254,25 @@ function runtime(FRAGMENT, MAX_LAYERS) {
     },
 
     // The flat capture, as an sRGB texture with mipmaps (filtering happens in linear light)
-    async setImage(base64, mime = 'image/png') {
+    // slot 1 is the surface beneath the raised elements; it is used by a render that asks for it
+    async setImage(base64, mime = 'image/png', slot = 0) {
       const blob = await (await fetch(`data:${mime};base64,${base64}`)).blob()
       const bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
       const max = gl.getParameter(gl.MAX_TEXTURE_SIZE)
       if (bitmap.width > max || bitmap.height > max) throw new Error(`The capture is ${bitmap.width}x${bitmap.height}px, over this GPU's ${max}px texture limit. Lower --dpr or --viewport.`)
-      if (!tex) {
-        tex = gl.createTexture()
-        gl.bindTexture(gl.TEXTURE_2D, tex)
+      gl.activeTexture(gl.TEXTURE0 + slot)
+      if (!texs[slot]) {
+        texs[slot] = gl.createTexture()
+        gl.bindTexture(gl.TEXTURE_2D, texs[slot])
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
       }
-      gl.bindTexture(gl.TEXTURE_2D, tex)
+      gl.bindTexture(gl.TEXTURE_2D, texs[slot])
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap)
       gl.generateMipmap(gl.TEXTURE_2D)
-      texSize = [bitmap.width, bitmap.height]
+      if (slot === 0) texSize = [bitmap.width, bitmap.height]
       bitmap.close()
       return { width: texSize[0], height: texSize[1] }
     },
@@ -264,6 +281,8 @@ function runtime(FRAGMENT, MAX_LAYERS) {
     render(u) {
       const { cam, lens } = u
       gl.uniform1i(U('uTex'), 0)
+      gl.uniform1i(U('uUnderTex'), texs[1] ? 1 : 0)
+      gl.uniform1f(U('uHasUnder'), u.under && texs[1] ? 1 : 0)
       gl.uniform2f(U('uTexSize'), texSize[0], texSize[1])
       gl.uniform1f(U('uDpr'), u.dpr)
       gl.uniform2f(U('uRes'), canvas.width, canvas.height)
@@ -289,7 +308,7 @@ function runtime(FRAGMENT, MAX_LAYERS) {
       gl.uniform4fv(U('uRect'), rects)
       gl.uniform2fv(U('uShape'), shapes)
       gl.uniform1i(U('uCount'), layers.length)
-      gl.uniform1f(U('uAperture'), lens.aperture)
+      gl.uniform1f(U('uAperture'), cam.lens.aperture)
       gl.uniform1f(U('uEdge'), lens.edge)
       gl.uniform1f(U('uUnder'), lens.under)
       gl.uniform1f(U('uReach'), lens.reach)
@@ -301,6 +320,8 @@ function runtime(FRAGMENT, MAX_LAYERS) {
       gl.uniform3f(U('uGround'), rgb[0], rgb[1], rgb[2])
       gl.uniform1f(U('uGrain'), lens.grain)
       gl.uniform1f(U('uSeed'), u.seed ?? 0)
+      gl.uniform1f(U('uLight'), lens.key ?? 0)
+      gl.uniform1f(U('uFade'), u.fade ?? 1)
       gl.uniform1f(U('uShadow'), lens.shadow)
       gl.uniform1f(U('uSpread'), lens.spread)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -331,7 +352,7 @@ export async function openLens(browser, width, height) {
     info,
     page,
     /** Load a capture (PNG or JPEG bytes). */
-    setImage: (buffer, mime) => page.evaluate(([b, m]) => window.__lens.setImage(b, m), [buffer.toString('base64'), mime || 'image/png']),
+    setImage: (buffer, mime, slot = 0) => page.evaluate(([b, m, s]) => window.__lens.setImage(b, m, s), [buffer.toString('base64'), mime || 'image/png', slot]),
     /** Draw one frame. */
     render: (uniforms) => page.evaluate((u) => window.__lens.render(u), uniforms),
     /** The canvas as encoded image bytes. */

@@ -50,11 +50,11 @@ If the element isn't found, the script says which flag failed and stops. Usual c
 
 ## Popovers, shadow and lift
 
-A subject positioned over the page (fixed, or absolute with a z-index or a dialog/menu/listbox/tooltip role) is treated as a layer just above the surface: it is not moved, and it throws a broad soft shadow (`--shadow`, `--shadow-spread`) on top of whatever shadow the page gave it. On a light UI use `--shadow 0.3` or so.
+A subject positioned over the page (fixed, or absolute with a z-index or a dialog/menu/listbox/tooltip role) is treated as a layer above the surface: it is raised 24 px toward the lens, and it throws a broad soft shadow (`--shadow`, `--shadow-spread`) on top of whatever shadow the page gave it. On a light UI use `--shadow 0.3` or so.
 
-`--lift N` raises it N px toward the lens for real parallax. The element is **cut from the same capture** along its border box and corner radius and moved; the strip of surface it uncovers was never captured, so it is filled with the smoothed color from just outside the element's edge. That fill shows as a featureless band beside the element, wider the higher the lift. Keep N small (6 to 14), and look at that edge. Consequences of cutting from one capture:
+`--lift N` sets that height (0 leaves it where the page drew it). The shot is built background first. On a page, the surface is captured once more with the raised elements hidden, so what the lift uncovers is the real page beneath; the element itself is cut from the full capture along its border box and corner radius and laid over it. A plain image has no second capture: there the uncovered strip is filled with the smoothed color from just outside the element's edge, which shows as a featureless band beside it, wider the higher the lift, so keep `--lift` small on images. Consequences of cutting the element from the capture:
 
-- It works on a live app and mid-animation, and on a plain image (`--rect` with `--lift`), because nothing is re-rendered.
+- It works on a live app and mid-animation, and on a plain image (`--rect` with `--lift`). On a page the raised elements are hidden for the length of one screenshot (`visibility: hidden`), nothing else is touched.
 - Anything that sticks out of the border box (a popover's arrow, a badge on its corner) stays on the surface. Focus a wrapper that includes it, or use `--rect`.
 - A translucent popover keeps the backdrop the page gave it.
 

@@ -55,6 +55,8 @@ function measureInPage(q) {
   }
 
   const out = { missing: [], viewport: { w: innerWidth, h: innerHeight } }
+  // Elements that float above the surface are marked, so the surface beneath them can be captured on its own
+  for (const el of document.querySelectorAll('[data-lensshot-raised]')) el.removeAttribute('data-lensshot-raised')
   // The page's own background, for the ground past its edge
   const solid = (el) => { const m = /rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/.exec(getComputedStyle(el).backgroundColor); return m && (m[4] === undefined || Number(m[4]) > 0.9) ? '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('') : null }
   out.background = (q.plane && document.querySelector(q.plane) && solid(document.querySelector(q.plane))) || solid(document.body) || solid(document.documentElement)
@@ -85,6 +87,7 @@ function measureInPage(q) {
     if (!found.el) out.missing.push(q.focus ? `--focus ${q.focus}${found.count ? ' (matched, but nothing visible)' : ''}` : `--focus-text "${q.focusText}"`)
     else {
       subjectEl = found.el
+      if (overlay(found.el)) found.el.setAttribute('data-lensshot-raised', '')
       out.subject = box(found.el)
       out.overlay = overlay(found.el)
       out.subjectLabel = `<${found.el.tagName.toLowerCase()}${found.el.id ? `#${found.el.id}` : ''}> ${Math.round(out.subject.w)}x${Math.round(out.subject.h)}`
@@ -95,7 +98,7 @@ function measureInPage(q) {
     const found = first(layer.selector)
     if (found.error) return found
     if (!found.el) out.missing.push(`--layer ${layer.selector}`)
-    else out.layers.push({ ...box(found.el), z: layer.z })
+    else { out.layers.push({ ...box(found.el), z: layer.z }); found.el.setAttribute('data-lensshot-raised', '') }
   }
   // Context that stays sharp: what was asked for, and a popover's own trigger
   out.keep = []
@@ -203,7 +206,13 @@ export async function openPage(browser, o, { initScript, onNote = () => {} } = {
     page,
     dpr: o.dpr,
     measure,
-    capture: async (planeBox) => ({ buffer: await page.screenshot({ type: 'png', clip: { x: planeBox.x, y: planeBox.y, width: planeBox.w, height: planeBox.h }, animations: 'allow', caret: 'initial' }), mime: 'image/png' }),
+    // `beneath`: the same capture without the raised elements, for the surface they cover
+    capture: async (planeBox, { beneath = false } = {}) => {
+      const shoot = async () => ({ buffer: await page.screenshot({ type: 'png', clip: { x: planeBox.x, y: planeBox.y, width: planeBox.w, height: planeBox.h }, animations: 'allow', caret: 'initial' }), mime: 'image/png' })
+      if (!beneath) return shoot()
+      const style = await page.addStyleTag({ content: '[data-lensshot-raised]{visibility:hidden!important;transition:none!important}' })
+      try { return await shoot() } finally { await style.evaluate((el) => el.remove()) }
+    },
     close: () => context.close(),
   }
 }
