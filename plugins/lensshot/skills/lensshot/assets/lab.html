@@ -10,7 +10,7 @@ h1{font-size:13px;font-weight:600;margin:0 8px 0 0;color:#fff}.gap{flex:1}
 select,button,#secs{background:#4b4b50;color:#f2f2f4;border:0;border-radius:6px;padding:0 10px;font:inherit;height:24px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.14),0 .5px 1px rgba(0,0,0,.4)}
 select{-webkit-appearance:none;appearance:none;padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23f2f2f4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center}
 button{cursor:pointer;white-space:nowrap;flex:none}button:hover,select:hover{background:#5a5a60}button:disabled{opacity:.4}
-.check{display:flex;align-items:center;gap:6px;color:var(--ink)}.check input{margin:0;accent-color:var(--hi)}
+.check{display:flex;align-items:center;gap:6px;color:var(--ink);white-space:nowrap;flex:none}.check input{margin:0;accent-color:var(--hi)}
 #help{width:24px;padding:0;border-radius:50%}
 #tips{position:absolute;z-index:5;top:44px;right:12px;background:rgba(42,42,45,.97);border:.5px solid var(--edge);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding:12px 14px;display:grid;grid-template-columns:auto auto;gap:6px 14px;margin:0}#tips[hidden]{display:none}#tips dt{color:#fff;font-weight:500}#tips dd{margin:0;color:#b9b9c0}
 .stage{grid-area:stage;container-type:size;display:grid;place-items:center;padding:12px;min-width:0;min-height:0;background:#111112}
@@ -19,9 +19,9 @@ button{cursor:pointer;white-space:nowrap;flex:none}button:hover,select:hover{bac
 .views figure{margin:0;background:#161617;border-radius:6px;padding:3px}.views figure:first-child{grid-column:1/-1}
 .views canvas{width:100%;aspect-ratio:3/2;cursor:grab;touch-action:none;display:block}
 aside{grid-area:side;background:var(--panel);border-left:1px solid var(--line);overflow:auto;min-height:0}
-h2{font-size:12px;font-weight:600;color:#fff;margin:0;padding:9px 12px 3px;border-top:1px solid #303034}aside h2:first-child{border-top:0}
+h2{font-size:12px;font-weight:600;color:#fff;margin:0;padding:9px 12px 3px;border-top:1px solid #303034}.grp:first-child h2:first-child{border-top:0}
 aside label{display:grid;grid-template-columns:74px 1fr 46px;gap:8px;align-items:center;padding:0 12px;height:22px;color:var(--dim);white-space:nowrap}
-aside section{padding-bottom:5px}
+aside .act{padding:5px 12px 3px}aside section{padding-bottom:5px}
 label output{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:16px;background:none;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:3px;background:#4d4d53;border-radius:2px}
@@ -42,21 +42,26 @@ footer{grid-area:dock;background:var(--panel);border-top:1px solid var(--line)}
 #head{position:absolute;top:-16px;bottom:0;width:1px;background:#fff;pointer-events:none}#head::before{content:"";position:absolute;top:0;left:-5px;border:5.5px solid transparent;border-top-color:#fff}
 #copy{background:var(--hi);color:#fff;font-weight:500;padding:0 12px}#copy:hover{background:#5a9dff}
 pre{flex:1;min-width:0;margin:0;white-space:nowrap;overflow-x:auto;scrollbar-width:none;font:11px/24px ui-monospace,Menlo,monospace;color:#c6c6cc;user-select:all}
-@media(max-width:820px){body{height:auto;overflow:auto;grid-template:"bar" auto "stage" auto "dock" auto "side" auto / 1fr}header{flex-wrap:wrap;padding:6px 12px}.stage{container-type:inline-size}#c,#mb{width:100%}.views{grid-template-columns:repeat(3,1fr)}.views figure:first-child{grid-column:auto}}
+@media (max-width:820px) and (orientation:landscape),(max-width:599px){body{height:auto;overflow:auto;grid-template:"bar" auto "stage" auto "dock" auto "side" auto / 1fr}header{flex-wrap:wrap;padding:6px 12px}.stage{container-type:inline-size}#c,#mb{width:100%}.views{grid-template-columns:repeat(3,1fr)}.views figure:first-child{grid-column:auto}}
+/* A window taller than wide: the inspector lies under the timeline, its groups side by side */
+@media (orientation:portrait) and (min-width:600px){body{grid-template:"bar" 38px "stage" minmax(0,1fr) "dock" auto "side" auto / minmax(0,1fr)}header{overflow-x:auto}
+  aside{border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(250px,1.5fr) repeat(3,minmax(165px,1fr));overflow-x:auto}
+  .grp{border-left:1px solid #303034;min-width:0}.grp:first-child{border-left:0;display:grid;grid-template-columns:1fr;align-content:start}.grp h2:first-child{border-top:0}
+  .views{grid-template-columns:repeat(3,1fr)}.views figure:first-child{grid-column:auto}}
 </style>
 <header>
-  <h1>Lens lab</h1>
-  <select id="src" aria-label="Surface"></select><button id="pick">Your own image…</button><input id="file" type="file" accept="image/*" hidden>
+  <select id="src" aria-label="Surface"></select><input id="file" type="file" accept="image/*" hidden>
   <span class="gap"></span>
   <label class="check"><input id="show" type="checkbox" checked>Band of focus</label>
   <label class="check" title="A 180° shutter while the move plays; adds --shutter 180 to the line"><input id="mblur" type="checkbox">Motion blur</label>
-  <button id="center">Focus on the middle</button><button id="reset">Defaults</button>
+  <button id="reset">Defaults</button>
   <button id="copy">Copy shot</button><pre id="flags" hidden></pre>
   <button id="help" aria-expanded="false" aria-controls="tips" aria-label="How to move things">?</button>
   <dl id="tips" hidden><dt>Click</dt><dd>Set the focus point</dd><dt>Drag</dt><dd>Slide the surface under the camera</dd><dt>Scroll</dt><dd>Go closer or further</dd><dt>Drag a camera on the right</dt><dd>Change its angle and distance</dd><dt>Timeline</dt><dd>Click a diamond to set the start or the end of a move; drag along it to look through the move</dd></dl>
 </header>
 <div class="stage"><canvas id="c" width="1920" height="1080"></canvas><canvas id="mb" width="1920" height="1080" hidden></canvas></div>
 <aside>
+  <div class="grp">
   <h2>Camera angle</h2>
   <div class="views">
     <figure><canvas id="vTop" width="360" height="240"></canvas></figure>
@@ -67,13 +72,16 @@ pre{flex:1;min-width:0;margin:0;white-space:nowrap;overflow-x:auto;scrollbar-wid
   <label>Tilt<input id="tilt" type="range" min="-80" max="80" step="1" value="32"><output></output></label>
   <label>Pan<input id="pan" type="range" min="-80" max="80" step="1" value="34"><output></output></label>
   <label>Spin<input id="spin" type="range" min="-45" max="45" step="1" value="-18"><output></output></label>
+  <div class="act"><button id="center">Focus on the middle</button></div>
   </section>
+  </div><div class="grp">
   <h2>Lens</h2>
   <section>
   <label>Focal length<input id="focal" type="range" min="15" max="300" step="1" value="75"><output></output></label>
   <label>F-stop<input id="stop" type="range" min="-0.15" max="9" step="0.05" value="4"><output></output></label>
   <label>Zoom<input id="zoom" type="range" min="0.4" max="6" step="0.05" value="2.2"><output></output></label>
   </section>
+  </div><div class="grp">
   <h2>Light</h2>
   <section>
   <label>Key light<input id="key" type="range" min="0" max="1" step="0.05" value="0.6"><output></output></label>
@@ -84,8 +92,10 @@ pre{flex:1;min-width:0;margin:0;white-space:nowrap;overflow-x:auto;scrollbar-wid
   <section>
   <label>Lift<input id="lift" type="range" min="0" max="80" step="1" value="24"><output></output></label>
   </section>
+  </div><div class="grp">
   <h2>Lens definitions</h2>
   <dl id="read"></dl>
+  </div>
 </aside>
 <footer>
   <div class="tl">
@@ -406,9 +416,16 @@ c.addEventListener('pointerup', (e) => { if (down && !moved) { // the highest la
 c.addEventListener('wheel', (e) => { e.preventDefault(); const z = $('zoom'); z.value = Math.min(6, Math.max(0.4, +z.value * Math.exp(-e.deltaY * 0.0015))); draw() }, { passive: false })
 for (const i of document.querySelectorAll('input[type=range]')) i.addEventListener('input', draw)
 $('show').addEventListener('change', draw)
-$('src').addEventListener('change', (e) => load(SOURCES.find((x) => x.name === e.target.value)))
-$('pick').addEventListener('click', () => $('file').click())
-$('file').addEventListener('change', (e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => load({ url: r.result }); r.readAsDataURL(f) })
+// The last entry of the list opens a file; the image then joins the list under its own name
+let shown = null, own = null
+$('src').addEventListener('change', (e) => { const val = e.target.value
+  if (val === '__pick') { e.target.value = shown; return $('file').click() }
+  shown = val; load(val === '__own' ? own : SOURCES.find((x) => x.name === val)) })
+$('file').addEventListener('change', (e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader()
+  r.onload = () => { own = { url: r.result }; let o = $('src').querySelector('[value=__own]')
+    if (!o) { o = document.createElement('option'); o.value = '__own'; $('src').insertBefore(o, $('src').querySelector('[value=__pick]')) }
+    o.textContent = f.name; $('src').value = shown = '__own'; load(own) }
+  r.readAsDataURL(f); e.target.value = '' })
 const defaults = Object.fromEntries([...document.querySelectorAll('input[type=range]')].map((i) => [i.id, i.value]))
 $('reset').addEventListener('click', () => { for (const [k, val] of Object.entries(defaults)) $(k).value = val; S.aim = [tw/2, th/2]; S.focus = [tw/2, th/2]; draw() })
 $('kA').onclick = () => { if (!playing) { KF[KF.on] = snap(); useKey('A') } }
@@ -420,6 +437,6 @@ $('center').addEventListener('click', () => { S.focus = [...S.aim]; draw() })
 $('mblur').onchange = () => { if (!playing) draw() }
 $('help').onclick = () => { const t = $('tips'); t.hidden = !t.hidden; $('help').setAttribute('aria-expanded', String(!t.hidden)) }
 $('copy').onclick = async () => { await navigator.clipboard.writeText($('flags').textContent); copied = true; $('copy').textContent = 'Copied'; setTimeout(() => { copied = false; $('copy').textContent = (cmdFor === 'roll.mjs' ? 'Copy move' : 'Copy shot') }, 1200) }
-$('src').innerHTML = SOURCES.map((x) => `<option value="${x.name}">${x.label}</option>`).join('')
+$('src').innerHTML = SOURCES.map((x) => `<option value="${x.name}">${x.label}</option>`).join('') + '<option value="__pick">Your own image…</option>'; shown = $('src').value
 if (SOURCES.length) load(SOURCES[0]); else draw()
 </script></html>
