@@ -30,15 +30,16 @@ input[type=range]::-moz-range-track{height:3px;background:#4d4d53;border-radius:
 input[type=range]:hover::-webkit-slider-thumb,input[type=range]:active::-webkit-slider-thumb{background:#fff}
 dl#read{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:0;padding:3px 12px 8px}#read dt{color:var(--dim)}#read dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
 footer{grid-area:dock;background:var(--panel);border-top:1px solid var(--line)}
-.tl{display:flex;gap:10px;align-items:center;color:var(--dim);padding:8px 12px}#kPlay{width:30px;padding:0}#time{min-width:42px;font-variant-numeric:tabular-nums;color:#fff}#secs{width:50px;padding:0 6px}
-/* The move as a clip on the timeline, the keyframes as diamonds on it */
-#track{user-select:none;-webkit-user-select:none;position:relative;flex:1;height:44px;margin:0 8px;cursor:ew-resize;touch-action:none}
-#ruler{position:absolute;inset:0}#ruler i{position:absolute;top:0;height:6px;border-left:1px solid #5a5a60;font:10px/1 system-ui;font-style:normal;color:var(--dim);padding:0 0 0 4px}
-#move{position:absolute;left:0;right:0;top:16px;height:26px;border-radius:5px;background:linear-gradient(#4a7fd4,#3b6ab8);border:1px solid #6f9fe8}#move[hidden]{display:none}
-#track::before{content:"";position:absolute;left:0;right:0;top:16px;height:26px;border-radius:5px;background:#29292c}
-.kf{position:absolute;top:23px;width:11px;height:11px;padding:0;margin-left:-5.5px;transform:rotate(45deg);border-radius:1.5px;background:#2a2a2d;border:1.5px solid var(--key);box-shadow:none;height:11px}.kf:hover{background:#2a2a2d}#kA{left:0}#kB{left:100%}
+.tl{display:flex;gap:10px;align-items:center;color:var(--dim);padding:22px 12px 8px}#kPlay{width:30px;padding:0}#time{min-width:42px;font-variant-numeric:tabular-nums;color:#fff}#secs{width:50px;padding:0 6px}
+/* The move as a clip on the timeline, the keyframes as diamonds on it. The track is the clip's own height, so it
+   lines up with the play button and the time; the ruler sits above it */
+#track{user-select:none;-webkit-user-select:none;position:relative;flex:1;height:26px;margin:0 8px;cursor:ew-resize;touch-action:none}
+#ruler{position:absolute;left:0;right:0;top:-16px;height:16px}#ruler i{position:absolute;top:0;height:6px;border-left:1px solid #5a5a60;font:10px/1 system-ui;font-style:normal;color:var(--dim);padding:0 0 0 4px}
+#move{position:absolute;inset:0;border-radius:5px;background:linear-gradient(#4a7fd4,#3b6ab8);border:1px solid #6f9fe8}#move[hidden]{display:none}
+#track::before{content:"";position:absolute;inset:0;border-radius:5px;background:#29292c}
+.kf{position:absolute;top:7.5px;width:11px;height:11px;padding:0;margin-left:-5.5px;transform:rotate(45deg);border-radius:1.5px;background:#2a2a2d;border:1.5px solid var(--key);box-shadow:none;height:11px}.kf:hover{background:#2a2a2d}#kA{left:0}#kB{left:100%}
 .kf.on,.kf.on:hover{background:var(--key)}.kf.unset{border-style:dashed;border-color:#77777f}
-#head{position:absolute;top:0;bottom:0;width:1px;background:#fff;pointer-events:none}#head::before{content:"";position:absolute;top:0;left:-5px;border:5.5px solid transparent;border-top-color:#fff}
+#head{position:absolute;top:-16px;bottom:0;width:1px;background:#fff;pointer-events:none}#head::before{content:"";position:absolute;top:0;left:-5px;border:5.5px solid transparent;border-top-color:#fff}
 .cmd{display:flex;gap:10px;align-items:center;padding:6px 12px;border-top:1px solid var(--line);background:#19191a}#cmdFor{color:var(--dim);font:11px ui-monospace,Menlo,monospace}
 pre{flex:1;min-width:0;margin:0;white-space:nowrap;overflow-x:auto;scrollbar-width:none;font:11px/24px ui-monospace,Menlo,monospace;color:#c6c6cc;user-select:all}
 @media(max-width:820px){body{height:auto;overflow:auto;grid-template:"bar" auto "stage" auto "dock" auto "side" auto / 1fr}header{flex-wrap:wrap;padding:6px 12px}.stage{container-type:inline-size}#c,#mb{width:100%}.views{grid-template-columns:repeat(3,1fr)}.views figure:first-child{grid-column:auto}}
