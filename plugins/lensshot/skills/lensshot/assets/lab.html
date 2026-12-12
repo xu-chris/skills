@@ -9,7 +9,7 @@ header{grid-area:bar;display:flex;align-items:center;gap:8px;padding:0 12px;back
 h1{font-size:13px;font-weight:600;margin:0 8px 0 0;color:#fff}.gap{flex:1}
 select,button,#secs{background:#4b4b50;color:#f2f2f4;border:0;border-radius:6px;padding:0 10px;font:inherit;height:24px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.14),0 .5px 1px rgba(0,0,0,.4)}
 select{-webkit-appearance:none;appearance:none;padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23f2f2f4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center}
-button{cursor:pointer}button:hover,select:hover{background:#5a5a60}button:disabled{opacity:.4}
+button{cursor:pointer;white-space:nowrap;flex:none}button:hover,select:hover{background:#5a5a60}button:disabled{opacity:.4}
 .check{display:flex;align-items:center;gap:6px;color:var(--ink)}.check input{margin:0;accent-color:var(--hi)}
 #help{width:24px;padding:0;border-radius:50%}
 #tips{position:absolute;z-index:5;top:44px;right:12px;background:rgba(42,42,45,.97);border:.5px solid var(--edge);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding:12px 14px;display:grid;grid-template-columns:auto auto;gap:6px 14px;margin:0}#tips[hidden]{display:none}#tips dt{color:#fff;font-weight:500}#tips dd{margin:0;color:#b9b9c0}
@@ -51,7 +51,7 @@ pre{flex:1;min-width:0;margin:0;white-space:nowrap;overflow-x:auto;scrollbar-wid
   <label class="check"><input id="show" type="checkbox" checked>Band of focus</label>
   <label class="check" title="A 180° shutter while the move plays; adds --shutter 180 to the line"><input id="mblur" type="checkbox">Motion blur</label>
   <button id="center">Focus on the middle</button><button id="reset">Defaults</button>
-  <button id="copy">Copy command</button><pre id="flags" hidden></pre>
+  <button id="copy">Copy shot</button><pre id="flags" hidden></pre>
   <button id="help" aria-expanded="false" aria-controls="tips" aria-label="How to move things">?</button>
   <dl id="tips" hidden><dt>Click</dt><dd>Set the focus point</dd><dt>Drag</dt><dd>Slide the surface under the camera</dd><dt>Scroll</dt><dd>Go closer or further</dd><dt>Drag a camera on the right</dt><dd>Change its angle and distance</dd><dt>Timeline</dt><dd>Click a diamond to set the start or the end of a move; drag along it to look through the move</dd></dl>
 </header>
@@ -321,7 +321,7 @@ function draw(){
   $('kPlay').disabled = !KF.B; $('kClear').disabled = !KF.B; $('kB').classList.toggle('unset', !KF.B); $('move').hidden = !KF.B
   const secs = v('secs'), every = secs > 12 ? 2 : 1; $('ruler').innerHTML = Array.from({ length: Math.floor(secs / every) + 1 }, (_, i) => `<i style="left:${i * every / secs * 100}%">${i * every}s</i>`).join('')
   head(KF.on === 'A' ? 0 : 1)
-  cmdFor = b ? 'roll.mjs' : 'shoot.mjs'; $('copy').textContent = copied ? 'Copied' : `Copy ${cmdFor} flags`; $('copy').title = `${cmdFor} <source> ${$('flags').textContent}`
+  cmdFor = b ? 'roll.mjs' : 'shoot.mjs'; $('copy').textContent = copied ? 'Copied' : (cmdFor === 'roll.mjs' ? 'Copy move' : 'Copy shot'); $('copy').title = `Copies the flags for ${cmdFor}:\n${cmdFor} <source> ${$('flags').textContent}`
 }
 const VT = {}; let grab = null
 // Three orthographic views of the set: the surface lies flat, the camera stands around it.
@@ -419,7 +419,7 @@ $('secs').addEventListener('input', draw); $('ease').addEventListener('change', 
 $('center').addEventListener('click', () => { S.focus = [...S.aim]; draw() })
 $('mblur').onchange = () => { if (!playing) draw() }
 $('help').onclick = () => { const t = $('tips'); t.hidden = !t.hidden; $('help').setAttribute('aria-expanded', String(!t.hidden)) }
-$('copy').onclick = async () => { await navigator.clipboard.writeText($('flags').textContent); copied = true; $('copy').textContent = 'Copied'; setTimeout(() => { copied = false; $('copy').textContent = `Copy ${cmdFor} flags` }, 1200) }
+$('copy').onclick = async () => { await navigator.clipboard.writeText($('flags').textContent); copied = true; $('copy').textContent = 'Copied'; setTimeout(() => { copied = false; $('copy').textContent = (cmdFor === 'roll.mjs' ? 'Copy move' : 'Copy shot') }, 1200) }
 $('src').innerHTML = SOURCES.map((x) => `<option value="${x.name}">${x.label}</option>`).join('')
 if (SOURCES.length) load(SOURCES[0]); else draw()
 </script></html>
