@@ -54,6 +54,8 @@ More stills, real websites, camera moves and social sizes, each with its prompt,
 
 It plans before it renders: `direct.mjs` chooses the angle, camera move and length from the story and where it will be shown, `frame.mjs` finds a framing that passes at each size, and a gate checks every shot's geometry.
 
+To set a shot by hand, `lab.mjs` opens the lens lab: the UI under the same camera in the browser, with sliders for angle, lens and light, a timeline with two keyframes for a camera move, and a button that copies the command for what is on screen.
+
 ## marketing
 
 Builds product UI that never existed: browser and app windows, dashboards, phones and notifications that look like a real product, as a still illustration or an animated demo with a cursor.
