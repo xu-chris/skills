@@ -1,6 +1,6 @@
 {
   "name": "lensshot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Angled product shots with a simulated wide-aperture lens: tilt a real or faux UI in space, focus one element, and render a hi-res still or a slow-motion clip.",

@@ -1,6 +1,6 @@
 {
   "name": "lensshot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Angled, shallow-focus product shots and slow-motion clips of real or faux UI, through a simulated wide-aperture lens.",
   "author": {
     "name": "Chris Xu"
